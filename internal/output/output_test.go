@@ -50,3 +50,48 @@ func TestNewEncoderUnknown(t *testing.T) {
 		t.Fatal("unknown format should error")
 	}
 }
+
+func TestCSVEncoderHeaderOnceAndQuoting(t *testing.T) {
+	enc := &CSVEncoder{}
+	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+
+	first, err := enc.Encode(&stubEvent{at: at})
+	if err != nil {
+		t.Fatalf("first encode: %v", err)
+	}
+	// Header + one data row; the stub field value "v" is plain.
+	if strings.Count(string(first), "\n") != 2 {
+		t.Fatalf("expected header + 1 row, got %q", string(first))
+	}
+	if !strings.HasPrefix(string(first), "time,type,source,k\n") {
+		t.Fatalf("unexpected header: %q", string(first))
+	}
+
+	second, err := enc.Encode(&stubEvent{at: at})
+	if err != nil {
+		t.Fatalf("second encode: %v", err)
+	}
+	// No repeated header on subsequent events.
+	if strings.Contains(string(second), "time,type,source") {
+		t.Fatalf("header repeated: %q", string(second))
+	}
+}
+
+func TestCSVEncoderQuotesCommas(t *testing.T) {
+	enc := &CSVEncoder{}
+	out, err := enc.Encode(&quotedEvent{})
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	if !strings.Contains(string(out), `"a,b"`) {
+		t.Fatalf("comma value should be quoted: %q", string(out))
+	}
+}
+
+type quotedEvent struct{}
+
+func (e *quotedEvent) Type() string        { return "q" }
+func (e *quotedEvent) Time() time.Time     { return time.Unix(0, 0) }
+func (e *quotedEvent) Source() string      { return "s" }
+func (e *quotedEvent) String() string      { return "s" }
+func (e *quotedEvent) Fields() map[string]any { return map[string]any{"note": "a,b"} }

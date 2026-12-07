@@ -2,10 +2,14 @@
 package output
 
 import (
+	"bytes"
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
+	"sort"
+	"time"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
 )
@@ -48,6 +52,79 @@ func (JSONEncoder) Encode(event domain.Event) ([]byte, error) {
 		"data":   event.Fields(),
 	}
 	return appendJSONLine(obj)
+}
+
+// CSVEncoder renders events as RFC 4180 CSV. The header is written on the
+// first event using the sorted field names of that event, then reused so
+// every row stays aligned.
+type CSVEncoder struct {
+	columns []string
+}
+
+func (c *CSVEncoder) Encode(event domain.Event) ([]byte, error) {
+	fields := event.Fields()
+	if c.columns == nil {
+		names := make([]string, 0, len(fields)+3)
+		names = append(names, "time", "type", "source")
+		for k := range fields {
+			names = append(names, k)
+		}
+		// Keep deterministic ordering: fixed prefix, then sorted field names.
+		sort.Strings(names[3:])
+		c.columns = names
+
+		var buf bytes.Buffer
+		w := csv.NewWriter(&buf)
+		if err := w.Write(c.columns); err != nil {
+			return nil, fmt.Errorf("write csv header: %w", err)
+		}
+		w.Flush()
+		if err := w.Error(); err != nil {
+			return nil, err
+		}
+		// Fall through to append the first data row.
+		row := c.row(event)
+		if err := w.Write(row); err != nil {
+			return nil, fmt.Errorf("write csv row: %w", err)
+		}
+		w.Flush()
+		if err := w.Error(); err != nil {
+			return nil, err
+		}
+		return buf.Bytes(), nil
+	}
+
+	var buf bytes.Buffer
+	w := csv.NewWriter(&buf)
+	if err := w.Write(c.row(event)); err != nil {
+		return nil, fmt.Errorf("write csv row: %w", err)
+	}
+	w.Flush()
+	if err := w.Error(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// row renders one event aligned with c.columns.
+func (c *CSVEncoder) row(event domain.Event) []string {
+	fields := event.Fields()
+	out := make([]string, len(c.columns))
+	for i, name := range c.columns {
+		switch name {
+		case "time":
+			out[i] = event.Time().Format(time.RFC3339)
+		case "type":
+			out[i] = event.Type()
+		case "source":
+			out[i] = event.Source()
+		default:
+			if v, ok := fields[name]; ok {
+				out[i] = fmt.Sprintf("%v", v)
+			}
+		}
+	}
+	return out
 }
 
 // Writer receives encoded bytes.
@@ -93,9 +170,11 @@ func NewEncoder(format string) (Encoder, error) {
 	switch format {
 	case "json":
 		return JSONEncoder{}, nil
+	case "csv":
+		return &CSVEncoder{}, nil
 	case "text", "":
 		return TextEncoder{}, nil
 	default:
-		return nil, fmt.Errorf("no encoder for format %q", format)
+		return nil, fmt.Errorf("no encoder for format %q (supported: text, json, csv)", format)
 	}
 }

@@ -70,3 +70,30 @@ func TestDispatcherNeedsWriter(t *testing.T) {
 		t.Fatal("dispatcher without writers should error")
 	}
 }
+
+func TestDispatcherMatcherFiltersAndCounts(t *testing.T) {
+	w := &sinkWriter{}
+	d, err := NewDispatcher(output.TextEncoder{}, w)
+	if err != nil {
+		t.Fatalf("new dispatcher: %v", err)
+	}
+	// Drop every event: matcher always false.
+	d.SetMatcher(func(domain.Event) bool { return false })
+
+	ch := make(chan domain.Event, 3)
+	ch <- &chanEvent{}
+	ch <- &chanEvent{}
+	ch <- &chanEvent{}
+	close(ch)
+
+	if err := d.Run(context.Background(), ch); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if w.buf.Len() != 0 {
+		t.Fatalf("filtered events should not be written: %q", w.buf.String())
+	}
+	processed, dropped := d.Stats()
+	if processed != 3 || dropped != 3 {
+		t.Fatalf("expected 3 processed / 3 dropped, got %d/%d", processed, dropped)
+	}
+}

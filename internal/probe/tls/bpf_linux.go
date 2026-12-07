@@ -26,10 +26,10 @@ var stdErr = os.Stderr
 
 const maxData = 512 // must match MAX_DATA in kern/tls_kern.c
 
-// bpfImpl attaches a uprobe to libssl's SSL_write and streams plaintext.
+// bpfImpl attaches uprobes to libssl's SSL_write and SSL_read.
 type bpfImpl struct {
 	coll    *ebpf.Collection
-	upLink  link.Link
+	links   []link.Link
 	rd      *ringbuf.Reader
 	cancel  context.CancelFunc
 	running bool
@@ -56,10 +56,17 @@ func (b *bpfImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 	if err != nil {
 		return fmt.Errorf("tls probe: parse eBPF object: %w", err)
 	}
-	if prog, ok := spec.Programs["BPF_UPROBE_TLS_SSLWRITE"]; ok {
+	// Section names do not imply program type with raw cilium/ebpf loading.
+	for _, name := range []string{
+		"BPF_UPROBE_TLS_SSLWRITE",
+		"BPF_UPROBE_TLS_SSLREAD_ENTRY",
+		"BPF_URETPROBE_TLS_SSLREAD_EXIT",
+	} {
+		prog, ok := spec.Programs[name]
+		if !ok {
+			return fmt.Errorf("tls probe: program %s not found in object", name)
+		}
 		prog.Type = ebpf.Kprobe
-	} else {
-		return fmt.Errorf("tls probe: program BPF_UPROBE_TLS_SSLWRITE not found in object")
 	}
 
 	coll, err := ebpf.NewCollection(spec)
@@ -78,12 +85,31 @@ func (b *bpfImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 		coll.Close()
 		return fmt.Errorf("tls probe: open %s: %w", libssl, err)
 	}
-	up, err := exe.Uprobe("SSL_write", coll.Programs["BPF_UPROBE_TLS_SSLWRITE"], nil)
+
+	// SSL_write: entry uprobe (plaintext present before encryption).
+	lw, err := exe.Uprobe("SSL_write", coll.Programs["BPF_UPROBE_TLS_SSLWRITE"], nil)
 	if err != nil {
 		coll.Close()
 		return fmt.Errorf("tls probe: uprobe SSL_write: %w", err)
 	}
-	b.upLink = up
+	b.links = append(b.links, lw)
+
+	// SSL_read: entry uprobe saves the buffer, return uprobe reads it back.
+	lre, err := exe.Uprobe("SSL_read", coll.Programs["BPF_UPROBE_TLS_SSLREAD_ENTRY"], nil)
+	if err != nil {
+		b.closeLinks()
+		coll.Close()
+		return fmt.Errorf("tls probe: uprobe SSL_read entry: %w", err)
+	}
+	b.links = append(b.links, lre)
+
+	lrx, err := exe.Uretprobe("SSL_read", coll.Programs["BPF_URETPROBE_TLS_SSLREAD_EXIT"], nil)
+	if err != nil {
+		b.closeLinks()
+		coll.Close()
+		return fmt.Errorf("tls probe: uretprobe SSL_read exit: %w", err)
+	}
+	b.links = append(b.links, lrx)
 
 	rd, err := ringbuf.NewReader(coll.Maps["events"])
 	if err != nil {
@@ -97,14 +123,14 @@ func (b *bpfImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 	b.running = true
 	go b.readLoop(runCtx, rd, ch)
 
-	fmt.Fprintf(stdErr, "[tls] attached uprobe to %s:SSL_write\n", libssl)
+	fmt.Fprintf(stdErr, "[tls] attached uprobes to %s: SSL_write + SSL_read\n", libssl)
 	return nil
 }
 
 func (b *bpfImpl) readLoop(ctx context.Context, rd *ringbuf.Reader, ch chan<- domain.Event) {
 	defer func() { b.running = false }()
-	// struct tls_event { u32 pid; u32 len; char comm[16]; char data[512]; }
-	const commOff, dataOff = 8, 24
+	// struct tls_event { u32 pid; u32 len; u32 dir; char comm[16]; char data[512]; }
+	const commOff, dataOff = 12, 28
 	sampleLen := dataOff + maxData
 	for {
 		select {
@@ -127,11 +153,15 @@ func (b *bpfImpl) readLoop(ctx context.Context, rd *ringbuf.Reader, ch chan<- do
 		}
 		pid := binary.LittleEndian.Uint32(rec.RawSample[0:4])
 		length := binary.LittleEndian.Uint32(rec.RawSample[4:8])
+		dir := binary.LittleEndian.Uint32(rec.RawSample[8:12])
 		comm := strings.TrimRight(string(rec.RawSample[commOff:dataOff]), "\x00")
+		if int(length) > maxData {
+			length = maxData
+		}
 		payload := strings.TrimRight(string(rec.RawSample[dataOff:dataOff+int(length)]), "\x00")
 
 		select {
-		case ch <- &Event{at: time.Now(), pid: pid, comm: comm, payload: payload}:
+		case ch <- &Event{at: time.Now(), pid: pid, comm: comm, direction: dir, payload: payload}:
 		case <-ctx.Done():
 			return
 		}
@@ -145,10 +175,15 @@ func (b *bpfImpl) Stop(ctx context.Context) error {
 	return nil
 }
 
-func (b *bpfImpl) Close() error {
-	if b.upLink != nil {
-		_ = b.upLink.Close()
+func (b *bpfImpl) closeLinks() {
+	for _, l := range b.links {
+		_ = l.Close()
 	}
+	b.links = nil
+}
+
+func (b *bpfImpl) Close() error {
+	b.closeLinks()
 	if b.rd != nil {
 		_ = b.rd.Close()
 	}

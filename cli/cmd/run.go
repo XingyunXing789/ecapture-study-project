@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/config"
+	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
 	"github.com/XingyunXing789/ecapture-study-project/internal/events"
 	"github.com/XingyunXing789/ecapture-study-project/internal/factory"
 	"github.com/XingyunXing789/ecapture-study-project/internal/output"
@@ -44,6 +45,16 @@ func runProbe(cmd *cobra.Command, probeType factory.ProbeType) error {
 	if err != nil {
 		return err
 	}
+	// Compile-time validated in config.Validate (called by probe.Initialize);
+	// re-validate here so the matcher is ready before events flow.
+	if err := probeCfg.Validate(); err != nil {
+		return err
+	}
+	if re := probeCfg.GetFilter(); re != nil {
+		dispatcher.SetMatcher(func(ev domain.Event) bool {
+			return re.MatchString(ev.String())
+		})
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -62,12 +73,15 @@ func runProbe(cmd *cobra.Command, probeType factory.ProbeType) error {
 
 	_ = probe.Stop(context.Background())
 	_ = probe.Close()
-	fmt.Fprintf(cmd.ErrOrStderr(), "[*] probe %q stopped\n", probe.Name())
+	processed, dropped := dispatcher.Stats()
+	fmt.Fprintf(cmd.ErrOrStderr(), "[*] probe %q stopped: %d events, %d filtered out\n",
+		probe.Name(), processed, dropped)
 	return nil
 }
 
 func addOutputFlags(cmd *cobra.Command) {
-	cmd.Flags().StringVar(&probeCfg.OutputFormat, "output", "text", "event output format: text | json")
+	cmd.Flags().StringVar(&probeCfg.OutputFormat, "output", "text", "event output format: text | json | csv")
 	cmd.Flags().StringVar(&probeCfg.OutputFile, "output-file", "", "additionally append events to this file")
+	cmd.Flags().StringVar(&probeCfg.Filter, "filter", "", "keep only events whose text matches this regex")
 	cmd.Flags().BoolVar(&probeCfg.Debug, "debug", false, "verbose logging")
 }

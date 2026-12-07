@@ -19,9 +19,16 @@ func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 	m.running = true
 	go func() {
 		defer func() { m.running = false }()
-		sample := []string{
-			"GET / HTTP/1.1\r\nHost: example.com\r\nUser-Agent: mock\r\n\r\n",
-			"POST /v1/login HTTP/1.1\r\nHost: api.local\r\nContent-Length: 26\r\n\r\n{\"user\":\"demo\",\"pw\":\"***\"}",
+		// Close the channel when the sample is exhausted so the dispatcher
+		// and CLI terminate instead of waiting forever.
+		defer close(ch)
+		sample := []struct {
+			dir     uint32
+			payload string
+		}{
+			{DirOutbound, "GET / HTTP/1.1\r\nHost: example.com\r\nUser-Agent: mock\r\n\r\n"},
+			{DirInbound, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html>mock</html>"},
+			{DirOutbound, "POST /v1/login HTTP/1.1\r\nHost: api.local\r\nContent-Length: 26\r\n\r\n{\"user\":\"demo\",\"pw\":\"***\"}"},
 		}
 		tick := time.NewTicker(400 * time.Millisecond)
 		defer tick.Stop()
@@ -30,7 +37,8 @@ func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 			case <-runCtx.Done():
 				return
 			case <-tick.C:
-				ch <- &Event{at: time.Now(), pid: 9999, comm: "mock-https-client", payload: s}
+				ch <- &Event{at: time.Now(), pid: 9999, comm: "mock-https-client",
+					direction: s.dir, payload: s.payload}
 			}
 		}
 	}()

@@ -23,6 +23,9 @@ func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 
 func (m *mockImpl) loop(ctx context.Context, ch chan<- domain.Event) {
 	defer func() { m.running = false }()
+	// Close the channel when the sample is exhausted so the dispatcher and
+	// CLI terminate instead of waiting forever.
+	defer close(ch)
 	sample := []string{
 		"whoami",
 		"curl https://example.com/api -d '{\"user\":\"demo\"}'",

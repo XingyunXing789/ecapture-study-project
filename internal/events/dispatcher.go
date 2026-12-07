@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"sync"
+	"sync/atomic"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
 	"github.com/XingyunXing789/ecapture-study-project/internal/output"
@@ -19,7 +20,12 @@ import (
 type Dispatcher struct {
 	encoder output.Encoder
 	writers []output.Writer
+	// matcher, when non-nil, drops events it rejects before encoding.
+	matcher func(domain.Event) bool
 	logMu   sync.Mutex
+	// stats counts processed and filtered events for the exit summary.
+	processed atomic.Uint64
+	dropped   atomic.Uint64
 }
 
 func NewDispatcher(enc output.Encoder, writers ...output.Writer) (*Dispatcher, error) {
@@ -27,6 +33,15 @@ func NewDispatcher(enc output.Encoder, writers ...output.Writer) (*Dispatcher, e
 		return nil, fmt.Errorf("dispatcher needs at least one writer")
 	}
 	return &Dispatcher{encoder: enc, writers: writers}, nil
+}
+
+// SetMatcher installs an event predicate. Events returning false are counted
+// as dropped and never encoded.
+func (d *Dispatcher) SetMatcher(fn func(domain.Event) bool) { d.matcher = fn }
+
+// Stats returns how many events were processed and how many were filtered out.
+func (d *Dispatcher) Stats() (processed, dropped uint64) {
+	return d.processed.Load(), d.dropped.Load()
 }
 
 // Run blocks until ctx is cancelled or the channel closes.
@@ -62,6 +77,11 @@ func (d *Dispatcher) Run(ctx context.Context, ch <-chan domain.Event) error {
 }
 
 func (d *Dispatcher) dispatch(ev domain.Event) error {
+	d.processed.Add(1)
+	if d.matcher != nil && !d.matcher(ev) {
+		d.dropped.Add(1)
+		return nil
+	}
 	line, err := d.encoder.Encode(ev)
 	if err != nil {
 		return fmt.Errorf("encode event: %w", err)
