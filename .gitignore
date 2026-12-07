@@ -1,0 +1,16 @@
+# IDE/editor artifacts
+.trae-html-share-packages/
+.trae/
+.vscode/
+
+# Build outputs
+bin/
+dist/
+*.exe
+
+# Test artifacts
+events.log
+*.log
+
+# Go
+vendor/
