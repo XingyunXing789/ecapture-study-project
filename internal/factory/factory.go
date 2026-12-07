@@ -12,7 +12,8 @@ import (
 type ProbeType string
 
 const (
-	ProbeTypeBash ProbeType = "bash"
+	ProbeTypeBash  ProbeType = "bash"
+	ProbeTypeHello ProbeType = "hello"
 )
 
 // ProbeConstructor creates a new probe instance.
