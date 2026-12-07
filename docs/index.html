@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>eCapture Study Project — Documentation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+
+<nav>
+  <div class="logo">eCapture Study</div>
+  <div class="logo-sub">Learning documentation for rebuilding gojue/ecapture</div>
+  <a href="#overview">1. Project Overview</a>
+  <a href="#howitworks">2. How It Works (Core Idea)</a>
+  <a href="#structure">3. Core Structure</a>
+  <a href="#pattern">4. The Key Design Pattern</a>
+  <a href="#repro">5. Reproduction Roadmap</a>
+  <a href="#modify">6. Improve / Modify Guide</a>
+  <a href="#learning">7. Learning Checkpoints</a>
+  <a href="#pitfalls">8. Beginner Pitfalls</a>
+  <a href="#license">9. License &amp; Attribution</a>
+</nav>
+
+<main>
+
+<h1>eCapture Study Project <span class="zh">旁观者学习项目</span></h1>
+<p>This documentation summarizes the analysis of the open-source program
+<a href="https://github.com/gojue/ecapture">gojue/ecapture</a> and provides a step-by-step
+guide to <b>reproduce, rebuild, improve and modify</b> it in this repository
+(<a href="https://github.com/XingyunXing789/ecapture-study-project">ecapture-study-project</a>).
+Everything here is an original analysis written for learning — no source code was copied.</p>
+
+<!-- ================= 1. OVERVIEW ================= -->
+<h2 id="overview">1. Project Overview</h2>
+<p><b>eCapture (旁观者)</b> is a Linux command-line tool that <b>captures TLS/SSL plaintext
+traffic without a MITM proxy and without installing CA certificates</b>, using
+<b>eBPF</b> — a Linux kernel technology that lets you attach small sandboxed programs
+to hooks in the kernel or in user-space functions.</p>
+
+<table>
+  <tr><th>Module</th><th>Command</th><th>What it captures</th></tr>
+  <tr><td>OpenSSL / BoringSSL / GnuTLS</td><td><code>ecapture tls</code> / <code>gnutls</code></td><td>HTTPS plaintext before encryption / after decryption</td></tr>
+  <tr><td>Go TLS</td><td><code>ecapture gotls</code></td><td>Plaintext of Go programs using crypto/tls</td></tr>
+  <tr><td>NSS / NSPR</td><td><code>ecapture nss</code></td><td>Firefox / Chrome-style NSS traffic</td></tr>
+  <tr><td>Bash</td><td><code>ecapture bash</code></td><td>Commands typed in interactive bash shells</td></tr>
+  <tr><td>Zsh</td><td><code>ecapture zsh</code></td><td>Commands typed in interactive zsh shells</td></tr>
+  <tr><td>MySQL</td><td><code>ecapture mysqld</code></td><td>SQL queries (MySQL 5.6/5.7/8.0, MariaDB)</td></tr>
+  <tr><td>PostgreSQL</td><td><code>ecapture postgres</code></td><td>PostgreSQL queries</td></tr>
+</table>
+
+<div class="tip">Requirements: Linux kernel 4.18+ (x86_64), 5.5+ (aarch64), root privileges
+or specific capabilities. <b>It cannot run on Windows/macOS</b> — this shapes our whole
+study strategy below.</div>
+
+<!-- ================= 2. HOW IT WORKS ================= -->
+<h2 id="howitworks">2. How It Works — The Core Idea</h2>
+<p>Instead of breaking encryption, eCapture <b>stands next to it</b>:</p>
+<pre>
+┌─────────────┐    plaintext     ┌───────────────┐   ciphertext   ┌─────────┐
+│ Application │ ───────────────► │  SSL_write()  │ ─────────────► │ Network │
+│ (curl, ...) │                  │  (OpenSSL)    │                └─────────┘
+└─────────────┘                        ▲
+                                       │ eBPF uprobe attaches here
+                                       │ → copies the plaintext buffer
+                                       ▼
+                                 eCapture (user mode)
+                                 → perf/ringbuf events → CLI output
+</pre>
+<ol>
+  <li><b>Hook</b>: eBPF uprobes attach to functions like <code>SSL_write</code> / <code>SSL_read</code> inside the OpenSSL library loaded in the target process.</li>
+  <li><b>Snatch</b>: the eBPF program copies the plaintext buffer into a perf/ringbuf map.</li>
+  <li><b>Relay</b>: user-mode Go code reads the map, decodes events, reassembles HTTP/TCP, and prints or saves the result.</li>
+  <li><b>Bonus</b>: it also hooks masterkey generation, enabling offline decryption of pcap files in Wireshark (TLS Keylog).</li>
+</ol>
+
+<!-- ================= 3. STRUCTURE ================= -->
+<h2 id="structure">3. Core Structure</h2>
+<h3>Entrance chain</h3>
+<pre>main.go → cli.Start() → cli/cmd.Execute() (cobra root)
+        → subcommand (tls.go / bash.go / mysqld.go ...)
+        → factory.CreateProbe(...) → probe.Run()</pre>
+
+<h3>Directory map</h3>
+<table>
+  <tr><th>Directory</th><th>Role</th></tr>
+  <tr><td><code>main.go</code></td><td>One line: calls <code>cli.Start()</code></td></tr>
+  <tr><td><code>cli/cmd/</code></td><td>Cobra CLI — one file per subcommand; parses flags into config structs</td></tr>
+  <tr><td><code>internal/domain/</code></td><td><b>The contracts</b>: interfaces <code>Probe</code>, <code>Event</code>, <code>EventDispatcher</code>, <code>Configuration</code></td></tr>
+  <tr><td><code>internal/factory/</code></td><td>Probe factory/registry: name → constructor map, populated by each module's <code>init()</code></td></tr>
+  <tr><td><code>internal/probe/</code></td><td>One folder per module (bash, openssl, gotls...). <code>base/</code> holds shared eBPF loading, perf reading, handlers</td></tr>
+  <tr><td><code>internal/events/</code></td><td>Dispatcher: reads eBPF maps, decodes raw bytes into Event objects</td></tr>
+  <tr><td><code>internal/output/</code></td><td>Output pipeline: writers (stdout, file, pcapng, websocket) + encoders (text, JSON, protobuf)</td></tr>
+  <tr><td><code>internal/config/</code></td><td>Per-module configuration structs, validation</td></tr>
+  <tr><td><code>kern/</code></td><td>eBPF C sources: one <code>_kern.c</code> per module per library version (e.g. <code>openssl_3_0_0_kern.c</code>), compiled to bytecode at build time</td></tr>
+  <tr><td><code>pkg/</code></td><td>Reusable helpers: <code>event_processor</code> (HTTP/TCP reassembly), <code>proc</code>, <code>util</code></td></tr>
+  <tr><td><code>builder/</code>, <code>bytecode/</code></td><td>Build tooling: compiles eBPF C into embedded assets, BTF/non-BTF variants</td></tr>
+</table>
+
+<h3>Data flow</h3>
+<div class="arch">
+  <div class="layer"><b>kern/*.c</b> — eBPF programs: uprobe/kprobe/tc hooks <span class="sub">write events into maps</span></div>
+  <div class="arrow">▼ perf / ringbuf</div>
+  <div class="layer"><b>probe/base</b> — loads bytecode, attaches, reads maps <span class="sub">per-module probe embeds this</span></div>
+  <div class="arrow">▼ decoded Event</div>
+  <div class="layer"><b>events/dispatcher</b> — routes events, module-private preprocessing</div>
+  <div class="arrow">▼</div>
+  <div class="layer"><b>output pipeline</b> — encoder (text/JSON) → writers (stdout/file/pcapng/socket)</div>
+</div>
+
+<!-- ================= 4. PATTERN ================= -->
+<h2 id="pattern">4. The Key Design Pattern (learn this first)</h2>
+<div class="card">
+  <h3>Interface + Factory Registry (dependency inversion)</h3>
+  <p>The framework only knows the <code>Probe</code> interface:</p>
+  <pre>type Probe interface {
+    Initialize(ctx, config) error
+    Start(ctx) error
+    Stop(ctx) error
+    Close() error
+    Name() string
+    IsRunning() bool
+    Events() []*ebpf.Map
+}</pre>
+  <p>Each module self-registers in its <code>init()</code> (e.g. <code>internal/probe/bash/register.go</code>):
+  <code>factory.RegisterProbe("Bash", NewProbe)</code>. Adding a new module requires
+  <b>zero changes to the framework</b> — implement the interface, register it, done.</p>
+</div>
+<p>This is exactly what we rebuild in Phase 2, with a mock probe instead of eBPF.</p>
+
+<!-- ================= 5. REPRODUCTION ================= -->
+<h2 id="repro">5. Reproduction Roadmap</h2>
+<p>Strategy: eBPF is Linux-only, but our study machine is Windows. So the framework runs
+everywhere; only the final phases need Linux (WSL2 Ubuntu).</p>
+
+<div class="card phase">
+  <h3>Phase 0 — Environment <span class="tag win">Windows</span></h3>
+  <ul>
+    <li>Install Go (1.24+) on Windows: <code>winget install GoLang.Go</code></li>
+    <li>Verify: <code>go version</code></li>
+    <li>Later: WSL2 Ubuntu (<code>wsl --install -d Ubuntu</code>) + clang/llvm + libbpf for eBPF phases</li>
+  </ul>
+</div>
+
+<div class="card phase">
+  <h3>Phase 1 — CLI skeleton <span class="tag win">Windows</span></h3>
+  <ul>
+    <li><code>go mod init</code> + cobra root command with <code>--version</code>, <code>--help</code></li>
+    <li>Mirror the entrance chain: <code>main.go → cli.Start() → cmd.Execute()</code></li>
+    <li><b>Checkpoint</b>: <code>go run . --help</code> prints usage</li>
+  </ul>
+</div>
+
+<div class="card phase">
+  <h3>Phase 2 — Framework core with a mock probe <span class="tag win">Windows</span></h3>
+  <ul>
+    <li><code>internal/domain</code>: <code>Probe</code>, <code>Event</code>, <code>EventDispatcher</code> interfaces</li>
+    <li><code>internal/factory</code>: registry</li>
+    <li><code>internal/output</code>: text + JSON encoders, stdout writer</li>
+    <li><code>internal/probe/mockdemo</code>: generates fake "captured commands" through a channel — same shape as real probes</li>
+    <li><b>Checkpoint</b>: <code>go run . bash --dry-run</code> prints fake events; <code>--output json</code> switches encoders</li>
+  </ul>
+</div>
+
+<div class="card phase">
+  <h3>Phase 3 — First real eBPF probe <span class="tag linux">WSL2 Ubuntu</span></h3>
+  <ul>
+    <li>Ubuntu in WSL2, install <code>clang llvm libbpf-dev</code></li>
+    <li>Minimal eBPF program (kprobe on a syscall), Go side uses <code>cilium/ebpf</code></li>
+    <li><b>Checkpoint</b>: "hello from kernel" events appear in the CLI</li>
+  </ul>
+</div>
+
+<div class="card phase">
+  <h3>Phase 4 — Rebuild the bash module <span class="tag linux">WSL2 Ubuntu</span></h3>
+  <ul>
+    <li>uprobe on <code>readline()</code> in bash — the friendliest real module (simple event, no struct offsets)</li>
+    <li>Reference to read (not copy): <code>kern/bash_kern.c</code>, <code>internal/probe/bash/</code></li>
+    <li><b>Checkpoint</b>: type commands in a bash shell, see them captured</li>
+  </ul>
+</div>
+
+<div class="card phase">
+  <h3>Phase 5 — TLS plaintext (hardest) <span class="tag linux">WSL2 + </span><span class="tag hard">advanced</span></h3>
+  <ul>
+    <li>uprobe on <code>SSL_write</code>: read registers → buffer address/size, per-OpenSSL-version struct layouts</li>
+    <li>Study <code>kern/openssl.h</code>, <code>internal/probe/openssl/</code> to understand, then re-implement</li>
+  </ul>
+</div>
+
+<!-- ================= 6. MODIFY ================= -->
+<h2 id="modify">6. Improve / Modify Guide</h2>
+<p>Once the framework works, good modification projects ordered by difficulty:</p>
+<ol>
+  <li><b>New output format</b>: add a CSV encoder in <code>internal/output</code> (touches one file)</li>
+  <li><b>Filtering</b>: <code>--filter</code> regex flag that drops non-matching events in the dispatcher</li>
+  <li><b>New probe</b>: a <code>redis</code> module (RESP protocol is text — easy) — proves the registry pattern: no framework changes needed</li>
+  <li><b>Statistics</b>: per-process event counters printed on Ctrl+C</li>
+</ol>
+
+<!-- ================= 7. LEARNING ================= -->
+<h2 id="learning">7. Learning Checkpoints (run to believe)</h2>
+<table>
+  <tr><th>#</th><th>Command</th><th>Proves</th><th>Phase</th></tr>
+  <tr><td>1</td><td><code>go run . --help</code></td><td>Cobra CLI works</td><td>P1</td></tr>
+  <tr><td>2</td><td><code>go run . bash --dry-run</code></td><td>Factory + dispatcher + output pipeline</td><td>P2</td></tr>
+  <tr><td>3</td><td><code>go run . bash --dry-run --output json</code></td><td>Encoder abstraction</td><td>P2</td></tr>
+  <tr><td>4</td><td>(WSL2) kernel event appears</td><td>eBPF loading + perf reading</td><td>P3</td></tr>
+  <tr><td>5</td><td>(WSL2) bash commands captured</td><td>Full real pipeline</td><td>P4</td></tr>
+</table>
+
+<h3>How to study the reference (never copy)</h3>
+<ol>
+  <li>Read the interface first (<code>internal/domain/probe.go</code>) — ask "what must a module do?"</li>
+  <li>Trace one flow end-to-end: <code>cli/cmd/bash.go</code> → factory → <code>bash_probe.go</code> → dispatcher → output</li>
+  <li>Close the reference, write your version from memory, compare behavior (not code)</li>
+  <li>When stuck, re-read only the relevant function</li>
+</ol>
+
+<!-- ================= 8. PITFALLS ================= -->
+<h2 id="pitfalls">8. Beginner Pitfalls</h2>
+<div class="pitfall">Trying to run eBPF on Windows — impossible. That is why Phase 2 uses a mock probe so you always have something runnable.</div>
+<div class="pitfall">Copying reference source files into your project. Read, understand, close, re-implement — otherwise you learn nothing and violate the spirit of the exercise.</div>
+<div class="pitfall">Ignoring <code>context.Context</code> cancellation — probes must shut down cleanly on Ctrl+C, or goroutines and perf readers leak.</div>
+<div class="pitfall">Fighting eBPF CO-RE relocations too early — struct offsets differ per OpenSSL version; start with the bash module which has none of that.</div>
+<div class="pitfall">Committing with vague messages like "update" — write "phase2: add probe factory and mock probe" style messages.</div>
+
+<!-- ================= 9. LICENSE ================= -->
+<h2 id="license">9. License &amp; Attribution</h2>
+<p>The reference program <a href="https://github.com/gojue/ecapture">gojue/ecapture</a> by
+<b>CFC4N and contributors</b> is licensed under the <b>Apache License 2.0</b>.
+This study project re-implements concepts independently and must:</p>
+<ul>
+  <li>keep license notices, credit the original authors, and state changes;</li>
+  <li>not use eCapture's trademarks/logo;</li>
+  <li>benefit from the explicit patent grant while warranties are disclaimed.</li>
+</ul>
+<p>See the <code>LICENSE</code> file in this repository.</p>
+
+<footer>
+  Generated for learning purposes · Analysis of gojue/ecapture (Apache 2.0) ·
+  Original text, no source code copied · ecapture-study-project, 2026
+</footer>
+
+</main>
+</div>
+</body>
+</html>

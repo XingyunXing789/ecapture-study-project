@@ -1,0 +1,178 @@
+/* eCapture Study Project - documentation styles */
+/* Original analysis of gojue/ecapture (Apache 2.0) written for learning purposes. */
+
+:root {
+  --bg: #0f1419;
+  --panel: #1a2027;
+  --panel-2: #212932;
+  --border: #2e3947;
+  --text: #d7dde5;
+  --muted: #8b98a5;
+  --accent: #4fc3f7;
+  --accent-2: #81c784;
+  --warn: #ffb74d;
+  --danger: #ef9a9a;
+  --mono: "Cascadia Code", Consolas, "Courier New", monospace;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", system-ui, sans-serif;
+  line-height: 1.65;
+}
+
+.layout { display: flex; min-height: 100vh; }
+
+/* ---------- sidebar ---------- */
+nav {
+  width: 240px;
+  flex-shrink: 0;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  padding: 24px 16px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+nav .logo {
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+nav .logo-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 24px;
+}
+nav a {
+  display: block;
+  color: var(--text);
+  text-decoration: none;
+  padding: 7px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  margin: 2px 0;
+}
+nav a:hover { background: var(--panel-2); color: var(--accent); }
+
+/* ---------- main ---------- */
+main {
+  flex: 1;
+  padding: 48px 56px;
+  max-width: 980px;
+}
+h1 {
+  font-size: 34px;
+  margin: 0 0 8px;
+  color: #fff;
+  border-bottom: 2px solid var(--accent);
+  padding-bottom: 12px;
+}
+h1 .zh { color: var(--muted); font-size: 20px; font-weight: 400; margin-left: 12px; }
+h2 {
+  color: var(--accent);
+  font-size: 24px;
+  margin-top: 48px;
+  border-left: 4px solid var(--accent);
+  padding-left: 12px;
+}
+h3 { color: var(--accent-2); margin-top: 28px; }
+p, li { font-size: 15px; }
+code {
+  font-family: var(--mono);
+  background: var(--panel-2);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 13px;
+  color: #f0c674;
+}
+pre {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 20px;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.55;
+}
+pre code { background: none; padding: 0; color: var(--text); }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 16px 0;
+  font-size: 14px;
+}
+th, td {
+  border: 1px solid var(--border);
+  padding: 9px 14px;
+  text-align: left;
+}
+th { background: var(--panel-2); color: var(--accent); }
+tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px 22px;
+  margin: 18px 0;
+}
+.card h3 { margin-top: 0; }
+.card.phase { border-left: 4px solid var(--accent-2); }
+
+.tip, .pitfall {
+  border-radius: 8px;
+  padding: 12px 18px;
+  margin: 16px 0;
+  font-size: 14px;
+}
+.tip { background: rgba(79,195,247,0.08); border-left: 4px solid var(--accent); }
+.pitfall { background: rgba(255,183,77,0.08); border-left: 4px solid var(--warn); }
+.pitfall::before { content: "⚠ Pitfall: "; color: var(--warn); font-weight: 700; }
+
+.tag {
+  display: inline-block;
+  font-size: 11px;
+  padding: 2px 10px;
+  border-radius: 99px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.tag.win { background: rgba(129,199,132,0.15); color: var(--accent-2); }
+.tag.linux { background: rgba(79,195,247,0.15); color: var(--accent); }
+.tag.hard { background: rgba(239,154,154,0.15); color: var(--danger); }
+
+/* architecture diagram */
+.arch { font-family: var(--mono); font-size: 13px; }
+.arch .layer {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 16px;
+  margin: 10px 0;
+  background: var(--panel-2);
+}
+.arch .layer b { color: var(--accent); }
+.arch .arrow { text-align: center; color: var(--muted); font-size: 16px; margin: -4px 0; }
+.arch .sub { color: var(--muted); font-size: 12px; }
+
+footer {
+  margin-top: 64px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+footer a { color: var(--accent); }
+
+@media (max-width: 900px) {
+  nav { position: static; height: auto; width: 100%; }
+  main { padding: 24px; }
+}
