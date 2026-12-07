@@ -1,5 +1,7 @@
 # ecapture-study-project
 
+[![CI](https://github.com/XingyunXing789/ecapture-study-project/actions/workflows/ci.yml/badge.svg)](https://github.com/XingyunXing789/ecapture-study-project/actions/workflows/ci.yml)
+
 A study project that **rebuilds the architecture of [gojue/ecapture](https://github.com/gojue/ecapture)**
 step by step: a modular event-capture framework where eBPF probes feed a
 dispatcher and output pipeline.
@@ -45,6 +47,8 @@ Beyond the original plan:
 | Exit statistics (`N events, M filtered out`) | ✅ |
 | `--max-events N` auto-stop for scripts/CI | ✅ |
 | Kernel-side `--pid` / `--comm` filtering (eBPF map, no ringbuf noise) | ✅ verified in WSL2 |
+| Per-source statistics on exit (`top 3 sources`) | ✅ |
+| GitHub Actions CI on Linux (build + vet + test) | ✅ |
 
 ## Usage
 

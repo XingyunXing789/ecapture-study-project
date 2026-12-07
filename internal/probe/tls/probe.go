@@ -30,12 +30,12 @@ type impl interface {
 }
 
 type Probe struct {
-	name string
-	ch   chan domain.Event
-	impl impl
-	ctx  context.Context
+	name   string
+	ch     chan domain.Event
+	impl   impl
+	ctx    context.Context
 	cancel context.CancelCauseFunc
-	mu   sync.Mutex
+	mu     sync.Mutex
 }
 
 func NewProbe() (domain.Probe, error) {

@@ -71,6 +71,43 @@ func TestDispatcherNeedsWriter(t *testing.T) {
 	}
 }
 
+func TestTopSourcesOrdering(t *testing.T) {
+	w := &sinkWriter{}
+	d, err := NewDispatcher(output.TextEncoder{}, w)
+	if err != nil {
+		t.Fatalf("new dispatcher: %v", err)
+	}
+	ch := make(chan domain.Event, 5)
+	ch <- &srcEvent{src: "b"}
+	ch <- &srcEvent{src: "a"}
+	ch <- &srcEvent{src: "a"}
+	ch <- &srcEvent{src: "a"}
+	ch <- &srcEvent{src: "b"}
+	close(ch)
+
+	if err := d.Run(context.Background(), ch); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	top := d.TopSources(2)
+	if len(top) != 2 {
+		t.Fatalf("expected 2 sources, got %d", len(top))
+	}
+	if top[0].Source != "a" || top[0].Count != 3 {
+		t.Fatalf("expected a=3 first, got %+v", top[0])
+	}
+	if top[1].Source != "b" || top[1].Count != 2 {
+		t.Fatalf("expected b=2 second, got %+v", top[1])
+	}
+}
+
+type srcEvent struct{ src string }
+
+func (e *srcEvent) Type() string           { return "src" }
+func (e *srcEvent) Time() time.Time        { return time.Unix(0, 0) }
+func (e *srcEvent) Source() string         { return e.src }
+func (e *srcEvent) String() string         { return e.src }
+func (e *srcEvent) Fields() map[string]any { return map[string]any{"src": e.src} }
+
 func TestDispatcherMatcherFiltersAndCounts(t *testing.T) {
 	w := &sinkWriter{}
 	d, err := NewDispatcher(output.TextEncoder{}, w)

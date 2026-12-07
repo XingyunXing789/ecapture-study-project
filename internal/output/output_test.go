@@ -90,8 +90,8 @@ func TestCSVEncoderQuotesCommas(t *testing.T) {
 
 type quotedEvent struct{}
 
-func (e *quotedEvent) Type() string        { return "q" }
-func (e *quotedEvent) Time() time.Time     { return time.Unix(0, 0) }
-func (e *quotedEvent) Source() string      { return "s" }
-func (e *quotedEvent) String() string      { return "s" }
+func (e *quotedEvent) Type() string           { return "q" }
+func (e *quotedEvent) Time() time.Time        { return time.Unix(0, 0) }
+func (e *quotedEvent) Source() string         { return "s" }
+func (e *quotedEvent) String() string         { return "s" }
 func (e *quotedEvent) Fields() map[string]any { return map[string]any{"note": "a,b"} }

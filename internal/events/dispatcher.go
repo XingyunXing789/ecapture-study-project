@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sort"
 	"sync"
 	"sync/atomic"
 
@@ -26,6 +27,8 @@ type Dispatcher struct {
 	// stats counts processed and filtered events for the exit summary.
 	processed atomic.Uint64
 	dropped   atomic.Uint64
+	// bySource counts events per event source (single writer: Run's goroutine).
+	bySource map[string]uint64
 }
 
 func NewDispatcher(enc output.Encoder, writers ...output.Writer) (*Dispatcher, error) {
@@ -42,6 +45,31 @@ func (d *Dispatcher) SetMatcher(fn func(domain.Event) bool) { d.matcher = fn }
 // Stats returns how many events were processed and how many were filtered out.
 func (d *Dispatcher) Stats() (processed, dropped uint64) {
 	return d.processed.Load(), d.dropped.Load()
+}
+
+// SourceCount pairs an event source with its event count.
+type SourceCount struct {
+	Source string
+	Count  uint64
+}
+
+// TopSources returns up to n sources ordered by descending event count.
+// Safe to call after Run returns.
+func (d *Dispatcher) TopSources(n int) []SourceCount {
+	out := make([]SourceCount, 0, len(d.bySource))
+	for src, count := range d.bySource {
+		out = append(out, SourceCount{Source: src, Count: count})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		return out[i].Source < out[j].Source
+	})
+	if n > 0 && len(out) > n {
+		out = out[:n]
+	}
+	return out
 }
 
 // Run blocks until ctx is cancelled or the channel closes.
@@ -86,6 +114,10 @@ func (d *Dispatcher) dispatch(ev domain.Event) error {
 	if err != nil {
 		return fmt.Errorf("encode event: %w", err)
 	}
+	if d.bySource == nil {
+		d.bySource = make(map[string]uint64)
+	}
+	d.bySource[ev.Source()]++
 	for _, w := range d.writers {
 		if err := w.Write(line); err != nil {
 			d.logf("write event: %v", err)

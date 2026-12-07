@@ -76,6 +76,9 @@ func runProbe(cmd *cobra.Command, probeType factory.ProbeType) error {
 	processed, dropped := dispatcher.Stats()
 	fmt.Fprintf(cmd.ErrOrStderr(), "[*] probe %q stopped: %d events, %d filtered out\n",
 		probe.Name(), processed, dropped)
+	for _, sc := range dispatcher.TopSources(3) {
+		fmt.Fprintf(cmd.ErrOrStderr(), "    %6d  %s\n", sc.Count, sc.Source)
+	}
 	return nil
 }
 
