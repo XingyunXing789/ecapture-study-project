@@ -11,7 +11,7 @@ import (
 
 const (
 	CliName     = "ecapture-study"
-	CliVersion  = "0.6.0"
+	CliVersion  = "0.7.0"
 	CliHomepage = "https://github.com/XingyunXing789/ecapture-study-project"
 	CliUpstream = "https://github.com/gojue/ecapture"
 	CliAuthor   = "XingyunXing789 (study project, inspired by gojue/ecapture by CFC4N)"
@@ -36,7 +36,8 @@ ecapture-study --version
 ecapture-study list
 ecapture-study bash --dry-run
 ecapture-study bash --dry-run --output json --output-file events.log
-ecapture-study tls --dry-run`,
+ecapture-study tls --dry-run
+ecapture-study redis --dry-run --comm redis`,
 	SilenceErrors: true,
 }
 

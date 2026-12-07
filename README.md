@@ -44,6 +44,7 @@ Beyond the original plan:
 | `redis` probe (RESP decode, tracepoint on `read`) | ✅ verified in WSL2 |
 | Exit statistics (`N events, M filtered out`) | ✅ |
 | `--max-events N` auto-stop for scripts/CI | ✅ |
+| Kernel-side `--pid` / `--comm` filtering (eBPF map, no ringbuf noise) | ✅ verified in WSL2 |
 
 ## Usage
 
@@ -67,7 +68,9 @@ sudo ./ecapture-study redis --output json     # RESP commands from redis-server
 
 Output formats: `--output text|json|csv`, optional `--output-file events.log`,
 `--filter "<regex>"` to keep only matching events, and `--max-events N` to stop
-automatically. Every run ends with a one-line summary: `N events, M filtered out`.
+automatically. **Kernel-side** process filters `--pid N` / `--comm name` drop
+unrelated events inside the eBPF programs, before they reach the ringbuf.
+Every run ends with a one-line summary: `N events, M filtered out`.
 
 ## Build
 

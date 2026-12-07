@@ -2,6 +2,7 @@ package tls
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
@@ -11,6 +12,17 @@ import (
 type mockImpl struct {
 	running bool
 	cancel  context.CancelFunc
+	pid     uint64
+	comm    string
+}
+
+// Configure mirrors the --pid/--comm filter for mock runs, so dry-run output
+// behaves like the real probe.
+func (m *mockImpl) Configure(cfg domain.Configuration) {
+	if pf, ok := cfg.(processFilter); ok {
+		m.pid = pf.GetPid()
+		m.comm = pf.GetComm()
+	}
 }
 
 func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
@@ -22,6 +34,19 @@ func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 		// Close the channel when the sample is exhausted so the dispatcher
 		// and CLI terminate instead of waiting forever.
 		defer close(ch)
+
+		const mockPid = 9999
+		const mockComm = "mock-https-client"
+
+		// The mock only ever produces events from one fake process, so a
+		// filter that excludes it yields no output — same as the real probe.
+		if m.pid != 0 && m.pid != mockPid {
+			return
+		}
+		if m.comm != "" && !strings.HasPrefix(mockComm, m.comm) {
+			return
+		}
+
 		sample := []struct {
 			dir     uint32
 			payload string
@@ -37,7 +62,7 @@ func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 			case <-runCtx.Done():
 				return
 			case <-tick.C:
-				ch <- &Event{at: time.Now(), pid: 9999, comm: "mock-https-client",
+				ch <- &Event{at: time.Now(), pid: mockPid, comm: mockComm,
 					direction: s.dir, payload: s.payload}
 			}
 		}
@@ -52,5 +77,5 @@ func (m *mockImpl) Stop(ctx context.Context) error {
 	return nil
 }
 
-func (m *mockImpl) Close() error   { return nil }
+func (m *mockImpl) Close() error    { return nil }
 func (m *mockImpl) IsRunning() bool { return m.running }

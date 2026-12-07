@@ -15,7 +15,14 @@ type dryRunConfig interface {
 	GetDryRun() bool
 }
 
+// processFilter lets probes read --pid/--comm without importing config.
+type processFilter interface {
+	GetPid() uint64
+	GetComm() string
+}
+
 type impl interface {
+	Configure(cfg domain.Configuration)
 	Start(ctx context.Context, ch chan<- domain.Event) error
 	Stop(ctx context.Context) error
 	Close() error
@@ -50,6 +57,7 @@ func (p *Probe) Initialize(ctx context.Context, cfg domain.Configuration) error 
 	} else {
 		p.impl = &bpfImpl{}
 	}
+	p.impl.Configure(cfg)
 	return nil
 }
 

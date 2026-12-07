@@ -23,6 +23,10 @@ type CommonConfig struct {
 	FilterRe *regexp.Regexp
 	// MaxEvents stops capture after this many events (0 = unlimited).
 	MaxEvents int
+	// Pid, when non-zero, restricts capture to this process id.
+	Pid uint64
+	// Comm, when set, restricts capture to processes whose name has this prefix.
+	Comm string
 }
 
 // Validate implements domain.Configuration.
@@ -42,9 +46,16 @@ func (c *CommonConfig) Validate() error {
 		}
 		c.FilterRe = re
 	}
+
+	// Process name must fit the kernel's TASK_COMM_LEN (16 bytes incl. NUL).
+	if len(c.Comm) > 15 {
+		return fmt.Errorf("invalid --comm %q: must be at most 15 characters", c.Comm)
+	}
 	return nil
 }
 
-func (c *CommonConfig) GetDebug() bool        { return c.Debug }
-func (c *CommonConfig) GetDryRun() bool       { return c.DryRun }
+func (c *CommonConfig) GetDebug() bool            { return c.Debug }
+func (c *CommonConfig) GetDryRun() bool           { return c.DryRun }
 func (c *CommonConfig) GetFilter() *regexp.Regexp { return c.FilterRe }
+func (c *CommonConfig) GetPid() uint64            { return c.Pid }
+func (c *CommonConfig) GetComm() string           { return c.Comm }

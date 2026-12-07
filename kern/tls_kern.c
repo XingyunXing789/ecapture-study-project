@@ -45,6 +45,44 @@ struct {
     __type(value, struct args_t);
 } inflight_reads SEC(".maps");
 
+// Process filter, written by the Go side before load.
+// pid == 0 means any process; comm[0] == 0 means any name.
+struct filter_cfg {
+    __u32 pid;
+    __u32 _pad;
+    char comm[16];
+};
+
+struct {
+    __uint(type, BPF_MAP_TYPE_ARRAY);
+    __uint(max_entries, 1);
+    __type(key, __u32);
+    __type(value, struct filter_cfg);
+} filter_cfg SEC(".maps");
+
+static __always_inline int skip_event(void)
+{
+    __u32 zero = 0;
+    struct filter_cfg *f = bpf_map_lookup_elem(&filter_cfg, &zero);
+
+    if (!f)
+        return 0;
+    if (f->pid != 0 && (__u32)(bpf_get_current_pid_tgid() >> 32) != f->pid)
+        return 1;
+    if (f->comm[0] != 0) {
+        char comm[16];
+        bpf_get_current_comm(&comm, sizeof(comm));
+#pragma unroll
+        for (int i = 0; i < 16; i++) {
+            if (f->comm[i] == 0)
+                break;
+            if (comm[i] != f->comm[i])
+                return 1;
+        }
+    }
+    return 0;
+}
+
 // emit copies up to len bytes from user memory into a ringbuf event.
 static __always_inline void emit(const char *buf, __u32 len, __u32 dir)
 {
@@ -83,6 +121,8 @@ static __always_inline void emit(const char *buf, __u32 len, __u32 dir)
 SEC("uprobe_tls_sslwrite")
 int BPF_UPROBE_TLS_SSLWRITE(struct pt_regs *ctx)
 {
+    if (skip_event())
+        return 0;
     emit((const char *)PT_REGS_PARM2(ctx), (__u32)PT_REGS_PARM3(ctx), DIR_OUT);
     return 0;
 }
@@ -93,6 +133,9 @@ int BPF_UPROBE_TLS_SSLREAD_ENTRY(struct pt_regs *ctx)
 {
     __u32 tid = (__u32)bpf_get_current_pid_tgid();
     struct args_t args = {};
+
+    if (skip_event())
+        return 0;
 
     args.buf = (const char *)PT_REGS_PARM2(ctx);
     args.cap = (__u32)PT_REGS_PARM3(ctx);

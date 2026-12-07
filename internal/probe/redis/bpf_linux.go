@@ -16,24 +16,42 @@ import (
 	"github.com/cilium/ebpf/ringbuf"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
+	"github.com/XingyunXing789/ecapture-study-project/internal/ebpfutil"
 )
 
 //go:embed redis_bpf.o
 var bpfObj []byte
 
-// bpfImpl hooks read() with raw tracepoints and streams RESP payloads.
+// bpfImpl hooks read() with tracepoints and streams RESP payloads.
 type bpfImpl struct {
 	coll    *ebpf.Collection
 	links   []link.Link
 	rd      *ringbuf.Reader
 	cancel  context.CancelFunc
 	running bool
+	pid     uint64
+	comm    string
+}
+
+// Configure stores the --pid/--comm filter. comm defaults to "redis" so the
+// probe ignores unrelated processes unless the user overrides it.
+func (b *bpfImpl) Configure(cfg domain.Configuration) {
+	if pf, ok := cfg.(processFilter); ok {
+		b.pid = pf.GetPid()
+		b.comm = pf.GetComm()
+	}
+	if b.comm == "" {
+		b.comm = "redis"
+	}
 }
 
 func (b *bpfImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 	spec, err := ebpf.LoadCollectionSpecFromReader(bytes.NewReader(bpfObj))
 	if err != nil {
 		return fmt.Errorf("redis probe: parse eBPF object: %w", err)
+	}
+	if err := ebpfutil.ApplyProcessFilter(spec, b.pid, b.comm); err != nil {
+		return fmt.Errorf("redis probe: apply process filter: %w", err)
 	}
 
 	coll, err := ebpf.NewCollection(spec)
@@ -71,7 +89,7 @@ func (b *bpfImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 	b.running = true
 	go b.readLoop(runCtx, rd, ch)
 
-	fmt.Fprintln(os.Stderr, "[redis] attached tracepoints sys_enter_read/sys_exit_read (comm prefix \"redis\")")
+	fmt.Fprintf(os.Stderr, "[redis] attached tracepoints sys_enter_read/sys_exit_read (comm prefix %q, pid %d)\n", b.comm, b.pid)
 	return nil
 }
 

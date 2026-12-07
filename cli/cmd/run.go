@@ -84,5 +84,7 @@ func addOutputFlags(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&probeCfg.OutputFile, "output-file", "", "additionally append events to this file")
 	cmd.Flags().StringVar(&probeCfg.Filter, "filter", "", "keep only events whose text matches this regex")
 	cmd.Flags().IntVar(&probeCfg.MaxEvents, "max-events", 0, "stop automatically after this many events (0 = unlimited)")
+	cmd.Flags().Uint64Var(&probeCfg.Pid, "pid", 0, "only capture events from this process id (0 = all)")
+	cmd.Flags().StringVar(&probeCfg.Comm, "comm", "", "only capture events from processes whose name has this prefix")
 	cmd.Flags().BoolVar(&probeCfg.Debug, "debug", false, "verbose logging")
 }

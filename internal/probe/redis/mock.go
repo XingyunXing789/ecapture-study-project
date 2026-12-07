@@ -2,6 +2,7 @@ package redis
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
@@ -11,6 +12,19 @@ import (
 type mockImpl struct {
 	running bool
 	cancel  context.CancelFunc
+	pid     uint64
+	comm    string
+}
+
+// Configure mirrors the --pid/--comm filter for mock runs.
+func (m *mockImpl) Configure(cfg domain.Configuration) {
+	if pf, ok := cfg.(processFilter); ok {
+		m.pid = pf.GetPid()
+		m.comm = pf.GetComm()
+	}
+	if m.comm == "" {
+		m.comm = "redis"
+	}
 }
 
 func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
@@ -20,6 +34,17 @@ func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 	go func() {
 		defer func() { m.running = false }()
 		defer close(ch)
+
+		const mockPid = 31337
+		const mockComm = "redis-server"
+
+		if m.pid != 0 && m.pid != mockPid {
+			return
+		}
+		if m.comm != "" && !strings.HasPrefix(mockComm, m.comm) {
+			return
+		}
+
 		sample := []string{
 			"*3\r\n$3\r\nset\r\n$4\r\nname\r\n$5\r\nredis\r\n",
 			"*2\r\n$3\r\nget\r\n$4\r\nname\r\n",
@@ -33,7 +58,7 @@ func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 			case <-runCtx.Done():
 				return
 			case <-tick.C:
-				ch <- &Event{at: time.Now(), pid: 31337, payload: s}
+				ch <- &Event{at: time.Now(), pid: mockPid, payload: s}
 			}
 		}
 	}()
