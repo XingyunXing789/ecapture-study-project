@@ -14,3 +14,6 @@ events.log
 
 # Go
 vendor/
+
+# eBPF build artifacts (regenerate with scripts/wsl-setup.sh)
+kern/vmlinux.h

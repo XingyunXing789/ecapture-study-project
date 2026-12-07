@@ -4,7 +4,6 @@
 // Compiled with: clang -O2 -g -target bpf -c hello_kern.c -o hello_bpf.o
 #include "vmlinux.h"
 #include <bpf/bpf_helpers.h>
-#include <bpf/bpf_tracing.h>
 
 char LICENSE[] SEC("license") = "Dual MIT/GPL";
 
@@ -22,14 +21,14 @@ SEC("tracepoint/syscalls/sys_enter_execve")
 int tracepoint__syscalls__sys_enter_execve(void *ctx)
 {
     struct hello_event *e;
-    struct task_struct *task;
 
     e = bpf_ringbuf_reserve(&events, sizeof(*e), 0);
     if (!e)
         return 0;
 
-    task = (struct task_struct *)bpf_get_current_task_btf();
-    e->pid = BPF_CORE_READ(task, pid);
+    // TGID (process id) of the current task; simpler and more portable
+    // than a CO-RE task_struct read.
+    e->pid = bpf_get_current_pid_tgid() >> 32;
     bpf_get_current_comm(&e->comm, sizeof(e->comm));
 
     bpf_ringbuf_submit(e, 0);

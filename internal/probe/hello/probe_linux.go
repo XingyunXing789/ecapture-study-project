@@ -75,11 +75,7 @@ func (p *Probe) Start(ctx context.Context) error {
 		return fmt.Errorf("hello probe: program tracepoint__syscalls__sys_enter_execve not found")
 	}
 
-	l, err := link.AttachTracepoint(link.TracepointOptions{
-		Category: "syscalls",
-		Name:     "sys_enter_execve",
-		Program:  prog,
-	})
+	l, err := link.Tracepoint("syscalls", "sys_enter_execve", prog, nil)
 	if err != nil {
 		p.coll.Close()
 		return fmt.Errorf("hello probe: attach tracepoint: %w", err)

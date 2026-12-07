@@ -7,13 +7,21 @@ set -euo pipefail
 echo "[1/4] apt sources -> huaweicloud mirror"
 sed -i 's|http://archive.ubuntu.com|https://mirrors.huaweicloud.com|g; s|http://security.ubuntu.com|https://mirrors.huaweicloud.com|g' /etc/apt/sources.list || true
 
+# eBPF tracepoint attach needs tracefs mounted (minimal rootfs images skip it)
+mountpoint -q /sys/kernel/tracing || mount -t tracefs tracefs /sys/kernel/tracing
+
 echo "[2/4] installing toolchain"
 apt-get update
-apt-get install -y clang llvm libbpf-dev bpftool gcc-multilib
+# bpftool is a virtual package on 22.04; provided by kernel tools-common packages
+apt-get install -y clang llvm libbpf-dev linux-hwe-6.5-tools-common gcc-multilib
 
 echo "[3/4] generating vmlinux.h"
 BPF_HEADERS_DIR="$(mktemp -d)"
-bpftool btf dump file /sys/kernel/btf/vmlinux format c > "${BPF_HEADERS_DIR}/vmlinux.h"
+# Call the versioned binary directly: the /usr/sbin/bpftool wrapper rejects
+# WSL2 kernel versions (no matching linux-tools-$(uname -r) package exists).
+BPFTOOL="$(find /usr/lib -name 'bpftool' -type f 2>/dev/null | sort -V | tail -1)"
+echo "using bpftool: ${BPFTOOL}"
+"${BPFTOOL}" btf dump file /sys/kernel/btf/vmlinux format c > "${BPF_HEADERS_DIR}/vmlinux.h"
 cp "${BPF_HEADERS_DIR}/vmlinux.h" kern/vmlinux.h
 
 echo "[4/4] compiling eBPF objects"
