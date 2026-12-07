@@ -21,6 +21,8 @@ type CommonConfig struct {
 	// regular expression. The compiled form lives in FilterRe.
 	Filter   string
 	FilterRe *regexp.Regexp
+	// MaxEvents stops capture after this many events (0 = unlimited).
+	MaxEvents int
 }
 
 // Validate implements domain.Configuration.

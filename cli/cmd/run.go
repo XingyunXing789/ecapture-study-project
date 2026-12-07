@@ -67,7 +67,7 @@ func runProbe(cmd *cobra.Command, probeType factory.ProbeType) error {
 	}
 	fmt.Fprintf(cmd.ErrOrStderr(), "[*] probe %q started\n[*] press Ctrl+C to stop\n", probe.Name())
 
-	if err := dispatcher.Run(ctx, probe.Events()); err != nil {
+	if err := dispatcher.Run(ctx, events.Limit(probe.Events(), probeCfg.MaxEvents)); err != nil {
 		return err
 	}
 
@@ -83,5 +83,6 @@ func addOutputFlags(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&probeCfg.OutputFormat, "output", "text", "event output format: text | json | csv")
 	cmd.Flags().StringVar(&probeCfg.OutputFile, "output-file", "", "additionally append events to this file")
 	cmd.Flags().StringVar(&probeCfg.Filter, "filter", "", "keep only events whose text matches this regex")
+	cmd.Flags().IntVar(&probeCfg.MaxEvents, "max-events", 0, "stop automatically after this many events (0 = unlimited)")
 	cmd.Flags().BoolVar(&probeCfg.Debug, "debug", false, "verbose logging")
 }

@@ -43,6 +43,7 @@ Beyond the original plan:
 | Bidirectional TLS (`SSL_read` entry/exit map) | ✅ verified in WSL2 |
 | `redis` probe (RESP decode, tracepoint on `read`) | ✅ verified in WSL2 |
 | Exit statistics (`N events, M filtered out`) | ✅ |
+| `--max-events N` auto-stop for scripts/CI | ✅ |
 
 ## Usage
 
@@ -65,8 +66,8 @@ sudo ./ecapture-study redis --output json     # RESP commands from redis-server
 ```
 
 Output formats: `--output text|json|csv`, optional `--output-file events.log`,
-and `--filter "<regex>"` to keep only matching events. Every run ends with a
-one-line summary: `N events, M filtered out`.
+`--filter "<regex>"` to keep only matching events, and `--max-events N` to stop
+automatically. Every run ends with a one-line summary: `N events, M filtered out`.
 
 ## Build
 
