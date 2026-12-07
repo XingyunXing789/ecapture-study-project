@@ -32,7 +32,7 @@ zero framework changes** — implement the interface, register, import.
 | 2 | Framework core + mock bash probe (runs on Windows) | ✅ done |
 | 3 | First real eBPF probe: `hello` (execve tracepoint) | ✅ done, verified in WSL2 |
 | 4 | Real bash command capture (uretprobe on `readline`) | ✅ done, verified in WSL2 |
-| 5 | TLS plaintext capture (uprobe on `SSL_write`) | ⏳ planned |
+| 5 | TLS plaintext capture (uprobe on `SSL_write`) | ✅ done, verified in WSL2 |
 
 ## Usage
 
@@ -50,7 +50,12 @@ Linux (WSL2 supported; root required for eBPF):
 ```
 sudo ./ecapture-study hello --output json     # every execve on the system
 sudo ./ecapture-study bash --output json      # every interactive bash command
+sudo ./ecapture-study tls --output json       # TLS plaintext before encryption
 ```
+
+Improvement ideas (good first issues for yourself): SSL_read capture (inbound
+plaintext), CSV encoder, `--filter` regex on events, a `redis` probe, per-process
+statistics on exit.
 
 ## Build
 

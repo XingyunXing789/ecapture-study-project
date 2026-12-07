@@ -15,6 +15,7 @@ const (
 	ProbeTypeBash  ProbeType = "bash"
 	ProbeTypeHello ProbeType = "hello"
 	ProbeTypeGoTLS ProbeType = "gotls"
+	ProbeTypeTLS   ProbeType = "tls"
 )
 
 // ProbeConstructor creates a new probe instance.

@@ -1,0 +1,79 @@
+// Package tls captures TLS plaintext via eBPF uprobe on OpenSSL SSL_write
+// (Phase 5). Facade pattern identical to package bash:
+// --dry-run -> mock events; otherwise real eBPF (Linux + root).
+package tls
+
+import (
+	"context"
+	"fmt"
+	"sync"
+
+	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
+)
+
+type dryRunConfig interface {
+	GetDryRun() bool
+}
+
+type impl interface {
+	Start(ctx context.Context, ch chan<- domain.Event) error
+	Stop(ctx context.Context) error
+	Close() error
+	IsRunning() bool
+}
+
+type Probe struct {
+	name string
+	ch   chan domain.Event
+	impl impl
+	ctx  context.Context
+	cancel context.CancelCauseFunc
+	mu   sync.Mutex
+}
+
+func NewProbe() (domain.Probe, error) {
+	return &Probe{name: "tls", ch: make(chan domain.Event, 256)}, nil
+}
+
+func (p *Probe) Name() string { return p.name }
+
+func (p *Probe) Initialize(ctx context.Context, cfg domain.Configuration) error {
+	if cfg == nil {
+		return fmt.Errorf("tls probe: configuration must not be nil")
+	}
+	if err := cfg.Validate(); err != nil {
+		return fmt.Errorf("tls probe: invalid configuration: %w", err)
+	}
+	p.ctx, p.cancel = context.WithCancelCause(ctx)
+	if dr, ok := cfg.(dryRunConfig); ok && dr.GetDryRun() {
+		p.impl = &mockImpl{}
+	} else {
+		p.impl = &bpfImpl{}
+	}
+	return nil
+}
+
+func (p *Probe) Start(ctx context.Context) error {
+	if p.impl == nil {
+		return fmt.Errorf("tls probe: not initialized")
+	}
+	return p.impl.Start(ctx, p.ch)
+}
+
+func (p *Probe) Events() <-chan domain.Event { return p.ch }
+
+func (p *Probe) Stop(ctx context.Context) error {
+	p.cancel(fmt.Errorf("probe stopped"))
+	return p.impl.Stop(ctx)
+}
+
+func (p *Probe) Close() error { return p.impl.Close() }
+
+func (p *Probe) IsRunning() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.impl == nil {
+		return false
+	}
+	return p.impl.IsRunning()
+}
