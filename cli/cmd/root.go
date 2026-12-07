@@ -11,7 +11,7 @@ import (
 
 const (
 	CliName     = "ecapture-study"
-	CliVersion  = "0.2.0-phase2"
+	CliVersion  = "0.5.0-phase5"
 	CliHomepage = "https://github.com/XingyunXing789/ecapture-study-project"
 	CliUpstream = "https://github.com/gojue/ecapture"
 	CliAuthor   = "XingyunXing789 (study project, inspired by gojue/ecapture by CFC4N)"
@@ -25,17 +25,18 @@ var rootCmd = &cobra.Command{
 gojue/ecapture (https://github.com/gojue/ecapture) step by step:
 
   Phase 1: CLI skeleton (cobra root command)          done
-  Phase 2: probe framework + mock probe (runs on Windows)  <- you are here
-  Phase 3: first real eBPF probe (needs WSL2/Linux)
-  Phase 4: bash command capture module
-  Phase 5: TLS plaintext capture
+  Phase 2: probe framework + mock probe (runs on Windows)  done
+  Phase 3: first real eBPF probe (needs WSL2/Linux)   done - hello (execve tracepoint)
+  Phase 4: bash command capture module                done - uretprobe on readline
+  Phase 5: TLS plaintext capture                      done - uprobe on SSL_write
 
 Upstream project by CFC4N, Apache License 2.0.`,
 	Example: `ecapture-study --help
 ecapture-study --version
 ecapture-study list
 ecapture-study bash --dry-run
-ecapture-study bash --dry-run --output json --output-file events.log`,
+ecapture-study bash --dry-run --output json --output-file events.log
+ecapture-study tls --dry-run`,
 	SilenceErrors: true,
 }
 

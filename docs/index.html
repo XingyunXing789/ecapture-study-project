@@ -137,55 +137,55 @@ everywhere; only the final phases need Linux (WSL2 Ubuntu).</p>
 <div class="card phase">
   <h3>Phase 0 — Environment <span class="tag win">Windows</span></h3>
   <ul>
-    <li>Install Go (1.24+) on Windows: <code>winget install GoLang.Go</code></li>
+    <li>Install Go (1.24+) on Windows: portable zip + user PATH</li>
     <li>Verify: <code>go version</code></li>
-    <li>Later: WSL2 Ubuntu (<code>wsl --install -d Ubuntu</code>) + clang/llvm + libbpf for eBPF phases</li>
+    <li>WSL2 Ubuntu imported from a huaweicloud rootfs tarball (GitHub/Store unreachable on this network)</li>
   </ul>
 </div>
 
 <div class="card phase">
-  <h3>Phase 1 — CLI skeleton <span class="tag win">Windows</span></h3>
+  <h3>Phase 1 — CLI skeleton ✅ <span class="tag win">Windows</span></h3>
   <ul>
     <li><code>go mod init</code> + cobra root command with <code>--version</code>, <code>--help</code></li>
-    <li>Mirror the entrance chain: <code>main.go → cli.Start() → cmd.Execute()</code></li>
+    <li>Mirrors the entrance chain: <code>main.go → cli.Start() → cmd.Execute()</code></li>
     <li><b>Checkpoint</b>: <code>go run . --help</code> prints usage</li>
   </ul>
 </div>
 
 <div class="card phase">
-  <h3>Phase 2 — Framework core with a mock probe <span class="tag win">Windows</span></h3>
+  <h3>Phase 2 — Framework core with a mock probe ✅ <span class="tag win">Windows</span></h3>
   <ul>
-    <li><code>internal/domain</code>: <code>Probe</code>, <code>Event</code>, <code>EventDispatcher</code> interfaces</li>
-    <li><code>internal/factory</code>: registry</li>
-    <li><code>internal/output</code>: text + JSON encoders, stdout writer</li>
-    <li><code>internal/probe/mockdemo</code>: generates fake "captured commands" through a channel — same shape as real probes</li>
+    <li><code>internal/domain</code>: <code>Probe</code>, <code>Event</code>, <code>Configuration</code> interfaces</li>
+    <li><code>internal/factory</code>: self-registering registry via <code>init()</code></li>
+    <li><code>internal/output</code>: text + JSON encoders, stdout + file writers</li>
+    <li><code>internal/events</code>: context-aware dispatcher</li>
     <li><b>Checkpoint</b>: <code>go run . bash --dry-run</code> prints fake events; <code>--output json</code> switches encoders</li>
   </ul>
 </div>
 
 <div class="card phase">
-  <h3>Phase 3 — First real eBPF probe <span class="tag linux">WSL2 Ubuntu</span></h3>
+  <h3>Phase 3 — First real eBPF probe ✅ <span class="tag linux">WSL2 Ubuntu</span></h3>
   <ul>
-    <li>Ubuntu in WSL2, install <code>clang llvm libbpf-dev</code></li>
-    <li>Minimal eBPF program (kprobe on a syscall), Go side uses <code>cilium/ebpf</code></li>
-    <li><b>Checkpoint</b>: "hello from kernel" events appear in the CLI</li>
+    <li>Tracepoint on <code>sys_enter_execve</code> (stable API, no BTF needed)</li>
+    <li>Go side uses <code>cilium/ebpf</code> + ringbuf; embedded compiled object via <code>go:embed</code></li>
+    <li><b>Checkpoint</b>: live kernel events stream as JSON — verified</li>
   </ul>
 </div>
 
 <div class="card phase">
-  <h3>Phase 4 — Rebuild the bash module <span class="tag linux">WSL2 Ubuntu</span></h3>
+  <h3>Phase 4 — Bash command capture ✅ <span class="tag linux">WSL2 Ubuntu</span></h3>
   <ul>
-    <li>uprobe on <code>readline()</code> in bash — the friendliest real module (simple event, no struct offsets)</li>
-    <li>Reference to read (not copy): <code>kern/bash_kern.c</code>, <code>internal/probe/bash/</code></li>
-    <li><b>Checkpoint</b>: type commands in a bash shell, see them captured</li>
+    <li>uretprobe on <code>readline()</code> in /bin/bash — return value (RAX) is the command char*</li>
+    <li><b>Checkpoint</b>: interactive bash commands captured live — verified</li>
   </ul>
 </div>
 
 <div class="card phase">
-  <h3>Phase 5 — TLS plaintext (hardest) <span class="tag linux">WSL2 + </span><span class="tag hard">advanced</span></h3>
+  <h3>Phase 5 — TLS plaintext ✅ <span class="tag linux">WSL2 + </span><span class="tag hard">advanced</span></h3>
   <ul>
-    <li>uprobe on <code>SSL_write</code>: read registers → buffer address/size, per-OpenSSL-version struct layouts</li>
-    <li>Study <code>kern/openssl.h</code>, <code>internal/probe/openssl/</code> to understand, then re-implement</li>
+    <li>uprobe on <code>SSL_write</code> in libssl.so.3 — plaintext buffer is in registers before encryption (no key extraction, no MITM)</li>
+    <li>Verifier lesson: kernel rejects unbounded sizes — mask with <code>len &amp;= MAX_DATA-1</code></li>
+    <li><b>Checkpoint</b>: curl HTTPS request plaintext captured live as JSON — verified</li>
   </ul>
 </div>
 
