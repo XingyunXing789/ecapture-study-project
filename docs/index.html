@@ -191,12 +191,22 @@ everywhere; only the final phases need Linux (WSL2 Ubuntu).</p>
 
 <!-- ================= 6. MODIFY ================= -->
 <h2 id="modify">6. Improve / Modify Guide</h2>
-<p>Once the framework works, good modification projects ordered by difficulty:</p>
+<p><b>Delivered</b> (each was a self-contained commit):</p>
+<ul>
+  <li><b>CSV encoder</b> — <code>--output csv</code>, stable sorted header, RFC 4180 quoting (<code>internal/output</code>)</li>
+  <li><b>Regex filtering</b> — <code>--filter "&lt;re&gt;"</code> drops non-matching events in the dispatcher, counted in the exit summary</li>
+  <li><b>Bidirectional TLS</b> — <code>SSL_read</code> inbound capture via an entry/exit inflight map (return registers are unreliable)</li>
+  <li><b><code>redis</code> probe</b> — RESP decode over <code>sys_enter_read</code>/<code>sys_exit_read</code> tracepoints, comm-prefix filtered</li>
+  <li><b>Exit statistics</b> — every run prints <code>N events, M filtered out</code></li>
+  <li><b><code>--max-events N</code></b> — auto-stop, handy for scripts and CI</li>
+</ul>
+
+<p><b>Next candidates</b>:</p>
 <ol>
-  <li><b>New output format</b>: add a CSV encoder in <code>internal/output</code> (touches one file)</li>
-  <li><b>Filtering</b>: <code>--filter</code> regex flag that drops non-matching events in the dispatcher</li>
-  <li><b>New probe</b>: a <code>redis</code> module (RESP protocol is text — easy) — proves the registry pattern: no framework changes needed</li>
-  <li><b>Statistics</b>: per-process event counters printed on Ctrl+C</li>
+  <li><b>--pid / --comm filters</b> at the eBPF level (kernel-side filtering, less ringbuf traffic)</li>
+  <li><b>MySQL probe</b> — uprobe on <code>mysqld</code>'s command dispatch</li>
+  <li><b>pcapng writer</b> — export captured TLS sessions for Wireshark</li>
+  <li><b>Config file</b> — load flags from YAML instead of only CLI arguments</li>
 </ol>
 
 <!-- ================= 7. LEARNING ================= -->
@@ -208,6 +218,9 @@ everywhere; only the final phases need Linux (WSL2 Ubuntu).</p>
   <tr><td>3</td><td><code>go run . bash --dry-run --output json</code></td><td>Encoder abstraction</td><td>P2</td></tr>
   <tr><td>4</td><td>(WSL2) kernel event appears</td><td>eBPF loading + perf reading</td><td>P3</td></tr>
   <tr><td>5</td><td>(WSL2) bash commands captured</td><td>Full real pipeline</td><td>P4</td></tr>
+  <tr><td>6</td><td>(WSL2) <code>tls</code> shows request + response plaintext</td><td>SSL_write uprobe + SSL_read entry/exit map</td><td>P5+</td></tr>
+  <tr><td>7</td><td>(WSL2) <code>redis</code> shows <code>set k v</code></td><td>Tracepoint pair + RESP decode</td><td>P5+</td></tr>
+  <tr><td>8</td><td><code>--output csv --filter x --max-events 2</code></td><td>Encoder, filter and auto-stop wiring</td><td>P5+</td></tr>
 </table>
 
 <h3>How to study the reference (never copy)</h3>
@@ -225,6 +238,7 @@ everywhere; only the final phases need Linux (WSL2 Ubuntu).</p>
 <div class="pitfall">Ignoring <code>context.Context</code> cancellation — probes must shut down cleanly on Ctrl+C, or goroutines and perf readers leak.</div>
 <div class="pitfall">Fighting eBPF CO-RE relocations too early — struct offsets differ per OpenSSL version; start with the bash module which has none of that.</div>
 <div class="pitfall">Committing with vague messages like "update" — write "phase2: add probe factory and mock probe" style messages.</div>
+<div class="pitfall">Forgetting to close a mock probe's event channel — the dispatcher then waits forever and <code>--dry-run</code> never exits (this bug was real in this project; the exit summary line makes it obvious).</div>
 
 <!-- ================= 9. LICENSE ================= -->
 <h2 id="license">9. License &amp; Attribution</h2>
