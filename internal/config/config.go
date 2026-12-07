@@ -14,6 +14,8 @@ type CommonConfig struct {
 	OutputFormat string
 	// OutputFile optionally writes events to a file instead of stdout only.
 	OutputFile string
+	// DryRun selects the mock implementation of a probe (no eBPF needed).
+	DryRun bool
 }
 
 // Validate implements domain.Configuration.
@@ -28,4 +30,5 @@ func (c *CommonConfig) Validate() error {
 	return nil
 }
 
-func (c *CommonConfig) GetDebug() bool { return c.Debug }
+func (c *CommonConfig) GetDebug() bool  { return c.Debug }
+func (c *CommonConfig) GetDryRun() bool { return c.DryRun }

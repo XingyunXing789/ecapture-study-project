@@ -27,6 +27,7 @@ cp "${BPF_HEADERS_DIR}/vmlinux.h" kern/vmlinux.h
 echo "[4/4] compiling eBPF objects"
 cd kern
 clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I. -c hello_kern.c -o ../internal/probe/hello/hello_bpf.o
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I. -c bash_kern.c -o ../internal/probe/bash/bash_bpf.o
 cd ..
-echo "done: internal/probe/hello/hello_bpf.o"
+echo "done: internal/probe/hello/hello_bpf.o, internal/probe/bash/bash_bpf.o"
 echo "next: go build (GOOS=linux) and run 'sudo ./ecapture-study hello'"

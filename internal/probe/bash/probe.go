@@ -1,26 +1,40 @@
-// Package bash implements the bash-command capture probe.
-// Phase 2: a MOCK probe that simulates capture by emitting fake events,
-// so the whole framework runs on Windows. Phase 4 replaces the generator
-// with real eBPF uprobes on readline() (upstream: kern/bash_kern.c).
+// Package bash implements bash command capture.
+// Two implementations share one probe facade:
+//   - mock (any platform, --dry-run): synthetic events
+//   - eBPF uretprobe on /bin/bash:readline (Linux + root)
+//
+// The facade picks the implementation in Initialize based on config.
 package bash
 
 import (
 	"context"
 	"fmt"
 	"sync"
-	"time"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
 )
 
+// dryRunConfig lets Initialize detect mock mode without importing config.
+type dryRunConfig interface {
+	GetDryRun() bool
+}
+
+type impl interface {
+	Start(ctx context.Context, ch chan<- domain.Event) error
+	Stop(ctx context.Context) error
+	Close() error
+	IsRunning() bool
+}
+
+// Probe is the facade registered in the factory.
 type Probe struct {
-	name  string
-	ctx   context.Context
-	cfg   domain.Configuration
-	ch    chan domain.Event
-	mu    sync.Mutex
-	start time.Time
-	stop  func()
+	name   string
+	cfg    domain.Configuration
+	ch     chan domain.Event
+	impl   impl
+	ctx    context.Context
+	cancel context.CancelCauseFunc
+	mu     sync.Mutex
 }
 
 func NewProbe() (domain.Probe, error) {
@@ -36,63 +50,36 @@ func (p *Probe) Initialize(ctx context.Context, cfg domain.Configuration) error 
 	if err := cfg.Validate(); err != nil {
 		return fmt.Errorf("bash probe: invalid configuration: %w", err)
 	}
-	p.ctx, p.stop = context.WithCancel(ctx)
+	p.ctx, p.cancel = context.WithCancelCause(ctx)
 	p.cfg = cfg
+
+	if dr, ok := cfg.(dryRunConfig); ok && dr.GetDryRun() {
+		p.impl = &mockImpl{}
+	} else {
+		p.impl = &bpfImpl{}
+	}
 	return nil
 }
 
-// Start launches the mock capture loop. In Phase 4 this attaches an eBPF
-// uprobe to readline() and feeds real events instead.
 func (p *Probe) Start(ctx context.Context) error {
-	if p.ctx == nil {
+	if p.impl == nil {
 		return fmt.Errorf("bash probe: not initialized")
 	}
-	p.mu.Lock()
-	p.start = time.Now()
-	p.mu.Unlock()
-	go p.mockLoop()
-	return nil
+	return p.impl.Start(ctx, p.ch)
 }
 
 func (p *Probe) Events() <-chan domain.Event { return p.ch }
 
 func (p *Probe) Stop(ctx context.Context) error {
-	p.stop()
-	return nil
+	p.cancel(fmt.Errorf("probe stopped"))
+	return p.impl.Stop(ctx)
 }
 
-func (p *Probe) Close() error { return nil }
+func (p *Probe) Close() error { return p.impl.Close() }
 
 func (p *Probe) IsRunning() bool {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return !p.start.IsZero() && p.ctx.Err() == nil
-}
-
-// mockLoop emits five synthetic "captured commands" then closes the channel,
-// simulating what real eBPF events would look like.
-func (p *Probe) mockLoop() {
-	sample := []string{
-		"whoami",
-		"curl https://example.com/api -d '{\"user\":\"demo\"}'",
-		"sudo apt install libbpf-dev",
-		"git commit -m \"phase2: framework core\"",
-		"echo captured-by-mock-probe",
+	if p.impl == nil {
+		return false
 	}
-	tick := time.NewTicker(300 * time.Millisecond)
-	defer tick.Stop()
-	defer close(p.ch)
-	for _, cmd := range sample {
-		select {
-		case <-p.ctx.Done():
-			return
-		case <-tick.C:
-			p.ch <- &Event{
-				at:      time.Now(),
-				pid:     uint32(4242),
-				comm:    "/bin/bash",
-				command: cmd,
-			}
-		}
-	}
+	return p.impl.IsRunning()
 }

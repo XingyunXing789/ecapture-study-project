@@ -11,13 +11,13 @@ type fakeProbe struct {
 	name string
 }
 
-func (f *fakeProbe) Name() string                                          { return f.name }
+func (f *fakeProbe) Name() string                                                 { return f.name }
 func (f *fakeProbe) Initialize(ctx context.Context, c domain.Configuration) error { return nil }
-func (f *fakeProbe) Start(ctx context.Context) error                       { return nil }
-func (f *fakeProbe) Events() <-chan domain.Event                           { return nil }
-func (f *fakeProbe) Stop(ctx context.Context) error                        { return nil }
-func (f *fakeProbe) Close() error                                          { return nil }
-func (f *fakeProbe) IsRunning() bool                                       { return false }
+func (f *fakeProbe) Start(ctx context.Context) error                              { return nil }
+func (f *fakeProbe) Events() <-chan domain.Event                                  { return nil }
+func (f *fakeProbe) Stop(ctx context.Context) error                               { return nil }
+func (f *fakeProbe) Close() error                                                 { return nil }
+func (f *fakeProbe) IsRunning() bool                                              { return false }
 
 func TestRegisterAndCreate(t *testing.T) {
 	err := RegisterProbe("fake-test", func() (domain.Probe, error) {

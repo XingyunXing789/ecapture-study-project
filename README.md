@@ -30,8 +30,8 @@ zero framework changes** — implement the interface, register, import.
 |---|---|---|
 | 1 | CLI skeleton (cobra entrance chain) | ✅ done |
 | 2 | Framework core + mock bash probe (runs on Windows) | ✅ done |
-| 3 | First real eBPF probe: `hello` (execve tracepoint) | 🚧 in progress |
-| 4 | Real bash command capture (uprobe on `readline`) | ⏳ planned |
+| 3 | First real eBPF probe: `hello` (execve tracepoint) | ✅ done, verified in WSL2 |
+| 4 | Real bash command capture (uretprobe on `readline`) | ✅ done, verified in WSL2 |
 | 5 | TLS plaintext capture (uprobe on `SSL_write`) | ⏳ planned |
 
 ## Usage
@@ -42,12 +42,14 @@ Windows (mock mode, no eBPF):
 go run . list
 go run . bash --dry-run
 go run . bash --dry-run --output json --output-file events.log
+go run . gotls --dry-run
 ```
 
 Linux (WSL2 supported; root required for eBPF):
 
 ```
-sudo ./ecapture-study hello --output json
+sudo ./ecapture-study hello --output json     # every execve on the system
+sudo ./ecapture-study bash --output json      # every interactive bash command
 ```
 
 ## Build

@@ -23,10 +23,10 @@ func (w *sinkWriter) Close() error { return nil }
 
 type chanEvent struct{}
 
-func (e *chanEvent) Type() string   { return "test" }
-func (e *chanEvent) Time() time.Time { return time.Unix(0, 0) }
-func (e *chanEvent) Source() string { return "src" }
-func (e *chanEvent) String() string { return "body" }
+func (e *chanEvent) Type() string           { return "test" }
+func (e *chanEvent) Time() time.Time        { return time.Unix(0, 0) }
+func (e *chanEvent) Source() string         { return "src" }
+func (e *chanEvent) String() string         { return "body" }
 func (e *chanEvent) Fields() map[string]any { return map[string]any{"a": 1} }
 
 func TestDispatcherDeliversAndDrains(t *testing.T) {

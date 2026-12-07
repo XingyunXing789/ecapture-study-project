@@ -34,6 +34,6 @@ func (p *Probe) Start(ctx context.Context) error {
 
 func (p *Probe) Events() <-chan domain.Event { return p.ch }
 
-func (p *Probe) Stop(ctx context.Context) error  { return nil }
-func (p *Probe) Close() error                    { return nil }
-func (p *Probe) IsRunning() bool                 { return false }
+func (p *Probe) Stop(ctx context.Context) error { return nil }
+func (p *Probe) Close() error                   { return nil }
+func (p *Probe) IsRunning() bool                { return false }

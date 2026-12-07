@@ -10,10 +10,10 @@ type stubEvent struct {
 	at time.Time
 }
 
-func (e *stubEvent) Type() string   { return "stub" }
+func (e *stubEvent) Type() string    { return "stub" }
 func (e *stubEvent) Time() time.Time { return e.at }
-func (e *stubEvent) Source() string { return "pid 1 test" }
-func (e *stubEvent) String() string { return "stub-body" }
+func (e *stubEvent) Source() string  { return "pid 1 test" }
+func (e *stubEvent) String() string  { return "stub-body" }
 func (e *stubEvent) Fields() map[string]any {
 	return map[string]any{"k": "v"}
 }
