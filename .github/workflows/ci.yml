@@ -16,7 +16,10 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.24"
+          # Read the exact toolchain from go.mod instead of pinning a version
+          # here, so CI can never drift from local development.
+          go-version-file: go.mod
+          cache: true
 
       - name: Build
         run: go build ./...
