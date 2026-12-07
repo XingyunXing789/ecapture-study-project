@@ -34,6 +34,16 @@ zero framework changes** — implement the interface, register, import.
 | 4 | Real bash command capture (uretprobe on `readline`) | ✅ done, verified in WSL2 |
 | 5 | TLS plaintext capture (uprobe on `SSL_write`) | ✅ done, verified in WSL2 |
 
+Beyond the original plan:
+
+| Improvement | Status |
+|---|---|
+| CSV encoder (`--output csv`) | ✅ |
+| Regex event filter (`--filter`) | ✅ |
+| Bidirectional TLS (`SSL_read` entry/exit map) | ✅ verified in WSL2 |
+| `redis` probe (RESP decode, tracepoint on `read`) | ✅ verified in WSL2 |
+| Exit statistics (`N events, M filtered out`) | ✅ |
+
 ## Usage
 
 Windows (mock mode, no eBPF):
@@ -50,12 +60,13 @@ Linux (WSL2 supported; root required for eBPF):
 ```
 sudo ./ecapture-study hello --output json     # every execve on the system
 sudo ./ecapture-study bash --output json      # every interactive bash command
-sudo ./ecapture-study tls --output json       # TLS plaintext before encryption
+sudo ./ecapture-study tls --output json       # TLS plaintext, both directions
+sudo ./ecapture-study redis --output json     # RESP commands from redis-server
 ```
 
-Improvement ideas (good first issues for yourself): SSL_read capture (inbound
-plaintext), CSV encoder, `--filter` regex on events, a `redis` probe, per-process
-statistics on exit.
+Output formats: `--output text|json|csv`, optional `--output-file events.log`,
+and `--filter "<regex>"` to keep only matching events. Every run ends with a
+one-line summary: `N events, M filtered out`.
 
 ## Build
 
