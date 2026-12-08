@@ -1,0 +1,76 @@
+# Changelog
+
+All notable changes to this study project. Versions are chronological
+milestones rather than public releases.
+
+## 0.8.0
+
+### Added
+- pcapng export (`--output pcapng`): Wireshark-openable capture, one IPv4/TCP
+  packet per TLS chunk (link type DLT_RAW, IP checksum, per-direction
+  sequence numbers).
+- GitHub Actions CI on Linux (build, vet, test) — the only place the
+  `//go:build linux` eBPF code is compiled in CI.
+
+### Changed
+- Documentation is fully English; no Chinese text remains in the repository.
+
+## 0.7.0
+
+### Added
+- Kernel-side process filtering: `--pid` and `--comm` are written into a
+  `filter_cfg` array map before the collection loads, so non-matching events
+  never reach the ringbuf.
+- Per-source statistics on exit (`N events, M filtered out` plus top sources).
+- Build tooling: `Makefile` (`bpf`, `build`, `linux`, `release`, `test`, `fmt`,
+  `vet`, `clean`) and `scripts/build-bpf.sh`.
+
+## 0.6.0
+
+### Added
+- `--max-events N` for scripted/CI runs; `events.Limit` channel helper.
+
+### Changed
+- CI reads the Go version from `go.mod` instead of pinning it.
+
+## 0.5.0
+
+### Added
+- `redis` probe: RESP decoding over `sys_enter_read`/`sys_exit_read`
+  tracepoints, comm-prefix filtered in the kernel.
+- Bidirectional TLS: `SSL_read` inbound capture using an entry/exit inflight
+  map (return registers are unreliable).
+- CSV encoder (`--output csv`) with stable sorted header and RFC 4180 quoting.
+- Regex event filtering (`--filter`).
+
+### Fixed
+- Mock probes now close their event channel; `--dry-run` previously hung
+  because the dispatcher waited on a channel nobody closed.
+
+## 0.4.0
+
+### Added
+- Real bash command capture: uretprobe on `/bin/bash:readline`, reading the
+  returned `char *` with `bpf_probe_read_user_str`.
+
+## 0.3.0
+
+### Added
+- First real eBPF probe (`hello`): tracepoint on `sys_enter_execve`,
+  ringbuf events, object embedded with `go:embed`.
+- WSL2 setup script (Ubuntu rootfs import, mirror selection, toolchain,
+  tracefs persistence).
+
+## 0.2.0
+
+### Added
+- Framework core: `internal/domain` contracts, `internal/factory` registry
+  with `init()` self-registration, `internal/events` dispatcher, and
+  `internal/output` text/JSON encoders with stdout/file writers.
+- Mock bash probe (runs on any platform) and `list` command.
+
+## 0.1.0
+
+### Added
+- Cobra CLI skeleton mirroring the upstream entrance chain
+  (`main.go` → `cli.Start()` → `cmd.Execute()`), with `--help` and `--version`.
