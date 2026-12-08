@@ -11,7 +11,7 @@ import (
 
 const (
 	CliName     = "ecapture-study"
-	CliVersion  = "0.7.0"
+	CliVersion  = "0.8.0"
 	CliHomepage = "https://github.com/XingyunXing789/ecapture-study-project"
 	CliUpstream = "https://github.com/gojue/ecapture"
 	CliAuthor   = "XingyunXing789 (study project, inspired by gojue/ecapture by CFC4N)"

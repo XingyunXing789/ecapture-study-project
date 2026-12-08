@@ -1,0 +1,96 @@
+package output
+
+import (
+	"encoding/binary"
+	"strings"
+	"testing"
+	"time"
+)
+
+type tlsStub struct {
+	dir     string
+	payload string
+	at      time.Time
+}
+
+func (e *tlsStub) Type() string    { return "tls" }
+func (e *tlsStub) Time() time.Time { return e.at }
+func (e *tlsStub) Source() string  { return "pid 1 curl (out)" }
+func (e *tlsStub) String() string  { return e.payload }
+func (e *tlsStub) Fields() map[string]any {
+	return map[string]any{"direction": e.dir, "payload": e.payload}
+}
+
+func TestPcapngHeaderWrittenOnce(t *testing.T) {
+	enc := &PcapngEncoder{}
+	at := time.Date(2026, 12, 8, 10, 30, 0, 500000000, time.UTC)
+
+	first, err := enc.Encode(&tlsStub{dir: "out", payload: "GET / HTTP/1.1\r\n\r\n", at: at})
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	// Section header block magic, little-endian.
+	if got := binary.LittleEndian.Uint32(first[0:4]); got != blockTypeSHB {
+		t.Fatalf("first block magic = %#x, want %#x", got, blockTypeSHB)
+	}
+	// Interface description block follows at offset 28.
+	if got := binary.LittleEndian.Uint32(first[28:32]); got != blockTypeIDB {
+		t.Fatalf("second block type = %#x, want IDB", got)
+	}
+	if got := binary.LittleEndian.Uint16(first[36:38]); got != linkTypeRaw {
+		t.Fatalf("link type = %d, want %d", got, linkTypeRaw)
+	}
+	// Enhanced packet block starts at 48.
+	if got := binary.LittleEndian.Uint32(first[48:52]); got != blockTypeEPB {
+		t.Fatalf("third block type = %#x, want EPB", got)
+	}
+
+	second, err := enc.Encode(&tlsStub{dir: "in", payload: "OK", at: at})
+	if err != nil {
+		t.Fatalf("second encode: %v", err)
+	}
+	// No repeated section/interface headers.
+	if got := binary.LittleEndian.Uint32(second[0:4]); got != blockTypeEPB {
+		t.Fatalf("second event should start with EPB, got %#x", got)
+	}
+}
+
+func TestPcapngPacketCarriesPayload(t *testing.T) {
+	enc := &PcapngEncoder{}
+	payload := "hello-plaintext"
+	out, err := enc.Encode(&tlsStub{dir: "out", payload: payload, at: time.Unix(0, 0)})
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	if !strings.Contains(string(out), payload) {
+		t.Fatal("payload bytes missing from pcapng output")
+	}
+	// Verify the IPv4 header inside the packet block: version 4, proto TCP.
+	epb := out[48:]
+	caplen := binary.LittleEndian.Uint32(epb[20:24])
+	pkt := epb[28 : 28+caplen]
+	if pkt[0] != 0x45 {
+		t.Fatalf("IPv4 version/IHL = %#x, want 0x45", pkt[0])
+	}
+	if pkt[9] != 6 {
+		t.Fatalf("IP protocol = %d, want 6 (TCP)", pkt[9])
+	}
+	wantLen := uint16(40 + len(payload))
+	if got := binary.BigEndian.Uint16(pkt[2:4]); got != wantLen {
+		t.Fatalf("IP total length = %d, want %d", got, wantLen)
+	}
+}
+
+func TestPcapngDirectionSetsPorts(t *testing.T) {
+	enc := &PcapngEncoder{}
+	out, err := enc.Encode(&tlsStub{dir: "in", payload: "x", at: time.Unix(0, 0)})
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	epb := out[48:]
+	caplen := binary.LittleEndian.Uint32(epb[20:24])
+	pkt := epb[28 : 28+caplen]
+	if got := binary.BigEndian.Uint16(pkt[20:22]); got != 443 {
+		t.Fatalf("inbound source port = %d, want 443", got)
+	}
+}

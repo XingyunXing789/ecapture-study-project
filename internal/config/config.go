@@ -32,11 +32,11 @@ type CommonConfig struct {
 // Validate implements domain.Configuration.
 func (c *CommonConfig) Validate() error {
 	switch c.OutputFormat {
-	case "text", "json", "csv":
+	case "text", "json", "csv", "pcapng":
 	case "":
 		c.OutputFormat = "text"
 	default:
-		return fmt.Errorf("invalid output format %q: must be text, json or csv", c.OutputFormat)
+		return fmt.Errorf("invalid output format %q: must be text, json, csv or pcapng", c.OutputFormat)
 	}
 
 	if c.Filter != "" {

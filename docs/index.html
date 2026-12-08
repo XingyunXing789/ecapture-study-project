@@ -25,7 +25,7 @@
 
 <main>
 
-<h1>eCapture Study Project <span class="zh">旁观者学习项目</span></h1>
+<h1>eCapture Study Project</h1>
 <p>This documentation summarizes the analysis of the open-source program
 <a href="https://github.com/gojue/ecapture">gojue/ecapture</a> and provides a step-by-step
 guide to <b>reproduce, rebuild, improve and modify</b> it in this repository
@@ -34,7 +34,7 @@ Everything here is an original analysis written for learning — no source code 
 
 <!-- ================= 1. OVERVIEW ================= -->
 <h2 id="overview">1. Project Overview</h2>
-<p><b>eCapture (旁观者)</b> is a Linux command-line tool that <b>captures TLS/SSL plaintext
+<p><b>eCapture (upstream)</b> is a Linux command-line tool that <b>captures TLS/SSL plaintext
 traffic without a MITM proxy and without installing CA certificates</b>, using
 <b>eBPF</b> — a Linux kernel technology that lets you attach small sandboxed programs
 to hooks in the kernel or in user-space functions.</p>
@@ -199,6 +199,7 @@ everywhere; only the final phases need Linux (WSL2 Ubuntu).</p>
   <li><b><code>redis</code> probe</b> — RESP decode over <code>sys_enter_read</code>/<code>sys_exit_read</code> tracepoints, comm-prefix filtered</li>
   <li><b>Exit statistics</b> — every run prints <code>N events, M filtered out</code></li>
   <li><b><code>--max-events N</code></b> — auto-stop, handy for scripts and CI</li>
+  <li><b>pcapng export</b> — <code>--output pcapng</code> writes a Wireshark-openable capture; each TLS chunk becomes an IPv4/TCP packet (DLT_RAW, IP checksum computed, per-direction sequence numbers)</li>
   <li><b>Kernel-side <code>--pid</code> / <code>--comm</code></b> — a <code>filter_cfg</code> array map is filled from Go before load; the BPF programs drop non-matching events before the ringbuf (verified: <code>--comm mysql</code> captured 0 events while traffic flowed)</li>
 </ul>
 

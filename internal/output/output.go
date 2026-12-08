@@ -172,9 +172,11 @@ func NewEncoder(format string) (Encoder, error) {
 		return JSONEncoder{}, nil
 	case "csv":
 		return &CSVEncoder{}, nil
+	case "pcapng":
+		return &PcapngEncoder{}, nil
 	case "text", "":
 		return TextEncoder{}, nil
 	default:
-		return nil, fmt.Errorf("no encoder for format %q (supported: text, json, csv)", format)
+		return nil, fmt.Errorf("no encoder for format %q (supported: text, json, csv, pcapng)", format)
 	}
 }

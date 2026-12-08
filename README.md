@@ -6,7 +6,7 @@ A study project that **rebuilds the architecture of [gojue/ecapture](https://git
 step by step: a modular event-capture framework where eBPF probes feed a
 dispatcher and output pipeline.
 
-> Upstream program: **eCapture (旁观者)** by CFC4N and contributors, Apache License 2.0.
+> Upstream program: **eCapture** by CFC4N and contributors, Apache License 2.0.
 > This project re-implements its concepts independently for learning. Original
 > analysis documentation: [docs/index.html](docs/index.html).
 
@@ -49,6 +49,7 @@ Beyond the original plan:
 | Kernel-side `--pid` / `--comm` filtering (eBPF map, no ringbuf noise) | ✅ verified in WSL2 |
 | Per-source statistics on exit (`top 3 sources`) | ✅ |
 | GitHub Actions CI on Linux (build + vet + test) | ✅ |
+| pcapng export for Wireshark (`--output pcapng`) | ✅ |
 
 ## Usage
 
@@ -70,11 +71,18 @@ sudo ./ecapture-study tls --output json       # TLS plaintext, both directions
 sudo ./ecapture-study redis --output json     # RESP commands from redis-server
 ```
 
-Output formats: `--output text|json|csv`, optional `--output-file events.log`,
+Output formats: `--output text|json|csv|pcapng`, optional `--output-file events.log`,
 `--filter "<regex>"` to keep only matching events, and `--max-events N` to stop
 automatically. **Kernel-side** process filters `--pid N` / `--comm name` drop
 unrelated events inside the eBPF programs, before they reach the ringbuf.
 Every run ends with a one-line summary: `N events, M filtered out`.
+
+`pcapng` output is binary and opens in Wireshark; each captured TLS chunk
+becomes one IPv4/TCP packet (link type DLT_RAW):
+
+```
+sudo ./ecapture-study tls --output pcapng --output-file tls.pcapng
+```
 
 ## Build
 
