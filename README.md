@@ -50,6 +50,9 @@ Beyond the original plan:
 | Per-source statistics on exit (`top 3 sources`) | ✅ |
 | GitHub Actions CI on Linux (build + vet + test) | ✅ |
 | pcapng export for Wireshark (`--output pcapng`) | ✅ |
+| `mysql` probe (MySQL wire protocol, COM_QUERY decoding) | ✅ verified in WSL2 |
+| Build tooling: Makefile + `scripts/build-bpf.sh` | ✅ |
+| CHANGELOG covering all milestones | ✅ |
 
 ## Usage
 
@@ -69,6 +72,7 @@ sudo ./ecapture-study hello --output json     # every execve on the system
 sudo ./ecapture-study bash --output json      # every interactive bash command
 sudo ./ecapture-study tls --output json       # TLS plaintext, both directions
 sudo ./ecapture-study redis --output json     # RESP commands from redis-server
+sudo ./ecapture-study mysql --output json     # SQL queries from mysqld
 ```
 
 Output formats: `--output text|json|csv|pcapng`, optional `--output-file events.log`,

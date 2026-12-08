@@ -17,6 +17,7 @@ const (
 	ProbeTypeGoTLS ProbeType = "gotls"
 	ProbeTypeTLS   ProbeType = "tls"
 	ProbeTypeRedis ProbeType = "redis"
+	ProbeTypeMySQL ProbeType = "mysql"
 )
 
 // ProbeConstructor creates a new probe instance.

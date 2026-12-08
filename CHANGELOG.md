@@ -3,6 +3,14 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.9.0
+
+### Added
+- `mysql` probe: captures SQL from `mysqld` over the read tracepoints and
+  decodes the MySQL wire protocol (`COM_QUERY` text, `COM_PING`, `COM_INIT_DB`,
+  `COM_STMT_PREPARE`). Default comm filter `mysqld`, overridable with `--comm`.
+- `scripts/mysql-smoke.sh` for dependency-free verification.
+
 ## 0.8.0
 
 ### Added

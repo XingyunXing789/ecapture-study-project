@@ -35,5 +35,6 @@ build hello_kern.c internal/probe/hello/hello_bpf.o
 build bash_kern.c  internal/probe/bash/bash_bpf.o
 build tls_kern.c   internal/probe/tls/tls_bpf.o
 build redis_kern.c internal/probe/redis/redis_bpf.o
+build mysql_kern.c internal/probe/mysql/mysql_bpf.o
 
 echo "[bpf] done"
