@@ -86,8 +86,9 @@ study strategy below.</div>
 <table>
   <tr><th>Directory</th><th>Role</th></tr>
   <tr><td><code>main.go</code></td><td>One line: calls <code>cli.Start()</code></td></tr>
-  <tr><td><code>cli/cmd/</code></td><td>Cobra CLI — one file per subcommand; parses flags into config structs</td></tr>
-  <tr><td><code>internal/domain/</code></td><td><b>The contracts</b>: interfaces <code>Probe</code>, <code>Event</code>, <code>EventDispatcher</code>, <code>Configuration</code></td></tr>
+  <tr><td><code>cli/cmd/</code></td><td>Cobra CLI — one file per subcommand; parses flags into config structs, then calls the runtime</td></tr>
+  <tr><td><code>internal/runtime/</code></td><td>Capture lifecycle: builds a probe, wires dispatcher and writers, reports statistics. No CLI dependency, so it can be driven by tests or a control plane</td></tr>
+  <tr><td><code>internal/domain/</code></td><td><b>The contracts</b>: interfaces <code>Probe</code>, <code>Event</code>, <code>StreamChunk</code>, <code>EventDispatcher</code>, <code>Configuration</code></td></tr>
   <tr><td><code>internal/factory/</code></td><td>Probe factory/registry: name → constructor map, populated by each module's <code>init()</code></td></tr>
   <tr><td><code>internal/probe/</code></td><td>One folder per module (bash, openssl, gotls...). <code>base/</code> holds shared eBPF loading, perf reading, handlers</td></tr>
   <tr><td><code>internal/events/</code></td><td>Dispatcher: reads eBPF maps, decodes raw bytes into Event objects</td></tr>

@@ -1,0 +1,87 @@
+// Package runtime owns the capture lifecycle: build a probe, wire the event
+// pipeline, run until cancelled, then report statistics.
+//
+// It exists so the CLI layer only parses flags and calls one function; the
+// orchestration can be reused by tests or an HTTP control plane without cobra.
+package runtime
+
+import (
+	"context"
+	"fmt"
+	"io"
+
+	"github.com/XingyunXing789/ecapture-study-project/internal/config"
+	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
+	"github.com/XingyunXing789/ecapture-study-project/internal/events"
+	"github.com/XingyunXing789/ecapture-study-project/internal/factory"
+	"github.com/XingyunXing789/ecapture-study-project/internal/output"
+)
+
+// Runner executes one probe to completion.
+type Runner struct {
+	Cfg  *config.CommonConfig
+	Type factory.ProbeType
+	Log  io.Writer
+}
+
+// Run wires factory -> probe -> dispatcher -> writers and blocks until the
+// context is cancelled or the event limit is reached.
+func (r *Runner) Run(ctx context.Context) error {
+	probe, err := factory.CreateProbe(r.Type)
+	if err != nil {
+		return err
+	}
+
+	enc, err := output.NewEncoder(r.Cfg.OutputFormat)
+	if err != nil {
+		return err
+	}
+
+	var writers []output.Writer
+	if r.Cfg.OutputFile != "" {
+		fw, err := output.NewFileWriter(r.Cfg.OutputFile)
+		if err != nil {
+			return err
+		}
+		writers = append(writers, fw)
+	}
+	writers = append(writers, output.NewStdoutWriter())
+
+	dispatcher, err := events.NewDispatcher(enc, writers...)
+	if err != nil {
+		return err
+	}
+	// Probes validate on Initialize; validate here too so the matcher is
+	// ready before the first event can arrive.
+	if err := r.Cfg.Validate(); err != nil {
+		return err
+	}
+	if re := r.Cfg.GetFilter(); re != nil {
+		dispatcher.SetMatcher(func(ev domain.Event) bool {
+			return re.MatchString(ev.String())
+		})
+	}
+
+	if err := probe.Initialize(ctx, r.Cfg); err != nil {
+		return err
+	}
+	if err := probe.Start(ctx); err != nil {
+		return err
+	}
+	fmt.Fprintf(r.Log, "[*] probe %q started\n[*] press Ctrl+C to stop\n", probe.Name())
+
+	if err := dispatcher.Run(ctx, events.Limit(probe.Events(), r.Cfg.MaxEvents)); err != nil {
+		return err
+	}
+
+	_ = probe.Stop(context.Background())
+	_ = probe.Close()
+
+	processed, dropped := dispatcher.Stats()
+	fmt.Fprintf(r.Log, "[*] probe %q stopped: %d events, %d filtered out\n",
+		probe.Name(), processed, dropped)
+	for _, sc := range dispatcher.TopSources(3) {
+		fmt.Fprintf(r.Log, "    %6d  %s\n", sc.Count, sc.Source)
+	}
+	return nil
+}

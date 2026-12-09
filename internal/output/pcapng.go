@@ -34,8 +34,8 @@ func (e *PcapngEncoder) Encode(event domain.Event) ([]byte, error) {
 		e.wroteHeader = true
 	}
 
-	payload := payloadOf(event)
-	outbound := directionOf(event) != "in"
+	payload := eventPayload(event)
+	outbound := streamDirection(event) != "in"
 
 	var seq *uint32
 	if outbound {
@@ -49,25 +49,19 @@ func (e *PcapngEncoder) Encode(event domain.Event) ([]byte, error) {
 	return append(out, enhancedPacketBlock(event.Time(), frame)...), nil
 }
 
-// payloadOf extracts the captured plaintext, falling back to String().
-func payloadOf(event domain.Event) []byte {
-	if f := event.Fields(); f != nil {
-		if v, ok := f["payload"]; ok {
-			if s, ok := v.(string); ok {
-				return []byte(s)
-			}
-		}
+// eventPayload uses the typed stream contract when the event provides one,
+// falling back to the text form for events that are not plaintext chunks.
+func eventPayload(event domain.Event) []byte {
+	if c, ok := event.(domain.StreamChunk); ok {
+		return c.Payload()
 	}
 	return []byte(event.String())
 }
 
-func directionOf(event domain.Event) string {
-	if f := event.Fields(); f != nil {
-		if v, ok := f["direction"]; ok {
-			if s, ok := v.(string); ok {
-				return s
-			}
-		}
+// streamDirection reports the capture direction, defaulting to outbound.
+func streamDirection(event domain.Event) string {
+	if c, ok := event.(domain.StreamChunk); ok {
+		return c.Direction()
 	}
 	return "out"
 }

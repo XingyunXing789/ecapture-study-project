@@ -31,6 +31,9 @@ func (e *Event) Direction() string {
 	return "out"
 }
 
+// Payload returns the captured plaintext bytes (domain.StreamChunk).
+func (e *Event) Payload() []byte { return []byte(e.payload) }
+
 func (e *Event) Source() string {
 	return fmt.Sprintf("pid %d %s (%s)", e.pid, e.comm, e.Direction())
 }

@@ -14,13 +14,18 @@ dispatcher and output pipeline.
 
 ```
 main.go → cli.Start() → cmd.Execute() (cobra)
-                     └─► runProbe()
+                     └─► runtime.Runner.Run()   internal/runtime  (lifecycle only; no CLI knowledge)
                           ├─ factory.CreateProbe()   internal/factory  (registry, init()-self-registration)
                           ├─ probe.Initialize/Start  internal/probe/*  (one package per module)
                           │     └─ (eBPF: tracepoints/uprobes → ringbuf → decoded Events)
                           └─ dispatcher.Run()        internal/events   (context-aware, drains on shutdown)
-                                └─ encoder → writers internal/output   (text | JSON, stdout | file)
+                                └─ encoder → writers internal/output   (text | JSON | CSV | pcapng)
 ```
+
+Dependency rule: every package points at `internal/domain`, and no package
+imports a sibling sideways. Encoders that need plaintext framing (pcapng)
+assert the typed `domain.StreamChunk` contract (`Payload`, `Direction`)
+instead of reading probe-specific strings out of `Fields()`.
 
 Key design (same as upstream): the framework only knows the `domain.Probe`
 interface. Each module self-registers via `init()`, so **adding a probe requires

@@ -21,6 +21,10 @@ func (e *tlsStub) Fields() map[string]any {
 	return map[string]any{"direction": e.dir, "payload": e.payload}
 }
 
+// StreamChunk is the typed contract pcapng relies on; no field-name lookups.
+func (e *tlsStub) Payload() []byte   { return []byte(e.payload) }
+func (e *tlsStub) Direction() string { return e.dir }
+
 func TestPcapngHeaderWrittenOnce(t *testing.T) {
 	enc := &PcapngEncoder{}
 	at := time.Date(2026, 12, 8, 10, 30, 0, 500000000, time.UTC)
@@ -92,5 +96,25 @@ func TestPcapngDirectionSetsPorts(t *testing.T) {
 	pkt := epb[28 : 28+caplen]
 	if got := binary.BigEndian.Uint16(pkt[20:22]); got != 443 {
 		t.Fatalf("inbound source port = %d, want 443", got)
+	}
+}
+
+// plainStub implements only domain.Event, with no typed stream contract.
+type plainStub struct{ at time.Time }
+
+func (e *plainStub) Type() string           { return "bash" }
+func (e *plainStub) Time() time.Time        { return e.at }
+func (e *plainStub) Source() string         { return "pid 1 bash" }
+func (e *plainStub) String() string         { return "echo hi" }
+func (e *plainStub) Fields() map[string]any { return nil }
+
+func TestPcapngFallsBackToTextForNonStreamEvents(t *testing.T) {
+	enc := &PcapngEncoder{}
+	out, err := enc.Encode(&plainStub{at: time.Unix(0, 0)})
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	if !strings.Contains(string(out), "echo hi") {
+		t.Fatal("fallback text missing from pcapng output")
 	}
 }

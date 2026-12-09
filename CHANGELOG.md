@@ -3,6 +3,17 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.10.0
+
+### Changed
+- Extracted capture orchestration from the CLI into `internal/runtime.Runner`.
+  The CLI now only parses flags and owns the signal; the runner can be tested
+  and reused without cobra (`internal/runtime/runner_test.go`).
+- pcapng now consumes the typed `domain.StreamChunk` contract (`Payload`,
+  `Direction`) instead of looking up `"payload"` / `"direction"` strings in
+  `Fields()`. The old test that asserted the implicit contract was updated, and
+  a fallback case for non-stream events was added.
+
 ## 0.9.0
 
 ### Added

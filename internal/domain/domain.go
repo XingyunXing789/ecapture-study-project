@@ -22,6 +22,16 @@ type Event interface {
 	Fields() map[string]any
 }
 
+// StreamChunk is implemented by events that carry captured plaintext in a
+// known direction. Encoders that need transport-level framing (pcapng) assert
+// this interface instead of looking up probe-specific strings in Fields(),
+// so they depend on a contract rather than on one probe's vocabulary.
+type StreamChunk interface {
+	Event
+	Payload() []byte
+	Direction() string // "in" or "out"
+}
+
 // Probe is the contract every capture module implements.
 // The framework only knows this interface — modules self-register in the
 // factory via init(), so adding a module requires no framework changes.
