@@ -7,15 +7,20 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
+
+	"github.com/XingyunXing789/ecapture-study-project/internal/config"
 )
 
 const (
 	CliName     = "ecapture-study"
-	CliVersion  = "0.10.0"
+	CliVersion  = "0.11.0"
 	CliHomepage = "https://github.com/XingyunXing789/ecapture-study-project"
 	CliUpstream = "https://github.com/gojue/ecapture"
 	CliAuthor   = "XingyunXing789 (study project, inspired by gojue/ecapture by CFC4N)"
 )
+
+// configPath is set by --config/-c and read once in PersistentPreRunE.
+var configPath string
 
 var rootCmd = &cobra.Command{
 	Use:     "ecapture-study [command]",
@@ -39,6 +44,28 @@ ecapture-study bash --dry-run --output json --output-file events.log
 ecapture-study tls --dry-run
 ecapture-study redis --dry-run --comm redis`,
 	SilenceErrors: true,
+	// Applies to every subcommand. Runs after flag parsing, so explicit flags
+	// are already set and can win over the file.
+	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+		return loadConfigFile(cmd)
+	},
+}
+
+// loadConfigFile fills probeCfg from YAML, leaving any flag the user typed
+// untouched. Precedence: flag > config file > default.
+func loadConfigFile(cmd *cobra.Command) error {
+	if configPath == "" {
+		return nil
+	}
+	f, err := config.LoadFile(configPath)
+	if err != nil {
+		return err
+	}
+	f.Apply(&probeCfg, func(name string) bool {
+		fl := cmd.Flags().Lookup(name)
+		return fl != nil && fl.Changed
+	})
+	return nil
 }
 
 // Execute runs the root command. Called once from cli.Start().
@@ -54,4 +81,6 @@ func Execute() {
 
 func init() {
 	rootCmd.CompletionOptions.DisableDefaultCmd = true
+	rootCmd.PersistentFlags().StringVarP(&configPath, "config", "c", "",
+		"load options from a YAML file (explicit flags take precedence)")
 }

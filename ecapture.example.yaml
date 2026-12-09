@@ -1,0 +1,14 @@
+# Example configuration for ecapture-study.
+# Usage: ecapture-study --config ecapture.yaml bash
+# Precedence: an explicit flag always overrides the value in this file.
+
+output: text            # text | json | csv | pcapng
+output-file: ""         # append events to this file as well as stdout
+filter: ""              # keep only events whose text matches this regex
+max-events: 0           # stop after N events; 0 means unlimited
+
+pid: 0                  # only this process id; 0 means all
+comm: ""                # only processes whose name has this prefix
+
+debug: false
+dry-run: false          # true runs the mock probe (no eBPF, any platform)

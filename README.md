@@ -58,6 +58,7 @@ Beyond the original plan:
 | `mysql` probe (MySQL wire protocol, COM_QUERY decoding) | ✅ verified in WSL2 |
 | Build tooling: Makefile + `scripts/build-bpf.sh` | ✅ |
 | CHANGELOG covering all milestones | ✅ |
+| YAML config file (`-c`), flag > file > default precedence | ✅ |
 
 ## Usage
 
@@ -92,6 +93,30 @@ becomes one IPv4/TCP packet (link type DLT_RAW):
 ```
 sudo ./ecapture-study tls --output pcapng --output-file tls.pcapng
 ```
+
+## Configuration file
+
+Any flag can come from a YAML file instead of the command line:
+
+```
+sudo ./ecapture-study tls -c ecapture.example.yaml
+```
+
+```yaml
+output: json
+output-file: events.log
+filter: "GET|POST"
+max-events: 100
+pid: 4242
+comm: curl
+debug: false
+dry-run: false
+```
+
+Precedence is **explicit flag > config file > default**. Only flags you did not
+type are filled from the file, so `-c ecapture.example.yaml --output text` keeps
+`text`. Unknown keys are rejected (`KnownFields(true)`) to catch typos early.
+See [ecapture.example.yaml](ecapture.example.yaml) for a commented sample.
 
 ## Build
 

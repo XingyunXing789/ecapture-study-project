@@ -3,6 +3,14 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.11.0
+
+### Added
+- YAML configuration file: `-c/--config <file>` loads probe options from disk.
+  Precedence is explicit flag > config file > default; only flags the user did
+  not type are filled. Unknown keys are rejected (`KnownFields(true)`).
+  Sample file: `ecapture.example.yaml`.
+
 ## 0.10.0
 
 ### Changed
