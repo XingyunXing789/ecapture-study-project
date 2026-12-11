@@ -3,6 +3,8 @@ package bash
 import (
 	"fmt"
 	"time"
+
+	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
 )
 
 // Event is one captured bash command line. The struct layout mirrors what a
@@ -33,3 +35,7 @@ func (e *Event) Fields() map[string]any {
 		"command": e.command,
 	}
 }
+
+// Compile-time contract checks: a probe event must always satisfy the
+// framework interface, even if a field rename breaks a method silently.
+var _ domain.Event = (*Event)(nil)

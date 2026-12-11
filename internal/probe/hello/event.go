@@ -3,6 +3,8 @@ package hello
 import (
 	"fmt"
 	"time"
+
+	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
 )
 
 // Event is one execve captured by the kernel tracepoint.
@@ -30,3 +32,6 @@ func (e *Event) Fields() map[string]any {
 		"comm": e.comm,
 	}
 }
+
+// Compile-time contract check against the framework interface.
+var _ domain.Event = (*Event)(nil)

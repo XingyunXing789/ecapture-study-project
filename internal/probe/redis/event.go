@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
 )
 
 // Event is one RESP payload read from a redis-server client socket.
@@ -71,3 +73,6 @@ func printable(s string) string {
 	}
 	return string(out)
 }
+
+// Compile-time contract check against the framework interface.
+var _ domain.Event = (*Event)(nil)

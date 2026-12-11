@@ -3,6 +3,8 @@ package mysql
 import (
 	"fmt"
 	"time"
+
+	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
 )
 
 // MySQL command bytes (subset of the protocol).
@@ -76,3 +78,6 @@ func DecodePacket(p []byte) (command, text string) {
 		return fmt.Sprintf("COM_0x%02x", cmd), ""
 	}
 }
+
+// Compile-time contract check against the framework interface.
+var _ domain.Event = (*Event)(nil)

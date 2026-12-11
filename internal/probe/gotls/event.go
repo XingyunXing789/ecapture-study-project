@@ -3,6 +3,8 @@ package gotls
 import (
 	"fmt"
 	"time"
+
+	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
 )
 
 // Event is one captured TLS plaintext record.
@@ -34,3 +36,6 @@ func (e *Event) Fields() map[string]any {
 		"payload": e.payload,
 	}
 }
+
+// Compile-time contract check against the framework interface.
+var _ domain.Event = (*Event)(nil)

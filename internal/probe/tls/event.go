@@ -3,6 +3,8 @@ package tls
 import (
 	"fmt"
 	"time"
+
+	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
 )
 
 // Direction values must match DIR_OUT / DIR_IN in kern/tls_kern.c.
@@ -51,6 +53,13 @@ func (e *Event) Fields() map[string]any {
 		"payload":   e.payload,
 	}
 }
+
+// Compile-time contract checks: the tls event carries a plaintext stream
+// chunk, which the pcapng encoder consumes through the typed contract.
+var (
+	_ domain.Event       = (*Event)(nil)
+	_ domain.StreamChunk = (*Event)(nil)
+)
 
 // printable keeps control characters visible without mangling the output.
 func printable(s string) string {
