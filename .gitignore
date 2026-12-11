@@ -2,18 +2,24 @@
 .trae-html-share-packages/
 .trae/
 .vscode/
+.idea/
 
 # Build outputs
 bin/
 dist/
 *.exe
+*.test
+coverage.out
+coverage.html
 
-# Test artifacts
+# Test / capture artifacts
 events.log
 *.log
+*.pcapng
 
 # Go
 vendor/
 
-# eBPF build artifacts (regenerate with scripts/wsl-setup.sh)
+# eBPF build artifacts (regenerate with scripts/build-bpf.sh on Linux/WSL2)
+*.o
 kern/vmlinux.h

@@ -56,6 +56,7 @@ Beyond the original plan:
 | GitHub Actions CI on Linux (build + vet + test) | ✅ |
 | pcapng export for Wireshark (`--output pcapng`) | ✅ |
 | `mysql` probe (MySQL wire protocol, COM_QUERY decoding) | ✅ verified in WSL2 |
+| Repo hygiene: no binaries in Git, full `.gitignore` | ✅ |
 | Build tooling: Makefile + `scripts/build-bpf.sh` | ✅ |
 | CHANGELOG covering all milestones | ✅ |
 | YAML config file (`-c`), flag > file > default precedence | ✅ |
@@ -121,11 +122,13 @@ See [ecapture.example.yaml](ecapture.example.yaml) for a commented sample.
 ## Build
 
 - Windows: `go build ./...` (the eBPF probes compile to stubs there)
-- Linux: `make build`, cross-compile with `make linux`, both arches with `make release`
+- Linux: run `bash scripts/build-bpf.sh` once (needs clang/llvm/libbpf-dev,
+  bpftool; inside WSL2 use `scripts/wsl-setup.sh`), then `make build`,
+  cross-compile with `make linux`, both arches with `make release`
 - Windows cross-compile helper: `powershell -File scripts/build-linux.ps1`
-- eBPF objects (`kern/*.c` → `internal/probe/*/`): `bash scripts/build-bpf.sh`
-  (needs clang/llvm/libbpf-dev; run once inside WSL2 via `scripts/wsl-setup.sh`).
-  The compiled objects are committed, so a normal build needs no clang.
+  (also needs the eBPF objects built once, in WSL2)
+- The compiled objects are build artifacts and are not committed; CI compiles
+  them from `kern/*.c` on every run
 
 Make targets: `bpf`, `build`, `linux`, `release`, `test`, `fmt`, `vet`, `clean`.
 

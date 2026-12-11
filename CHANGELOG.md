@@ -3,6 +3,17 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.11.1
+
+### Removed
+- Compiled eBPF objects (`internal/probe/*/*_bpf.o`) are no longer committed;
+  binaries do not belong in Git. Build them with `scripts/build-bpf.sh`
+  (CI now installs clang/llvm/libbpf-dev/bpftool and compiles them on every run).
+
+### Changed
+- `.gitignore` extended: build outputs, coverage files, capture artifacts
+  (`*.pcapng`), editor directories.
+
 ## 0.11.0
 
 ### Added

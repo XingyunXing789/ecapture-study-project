@@ -40,7 +40,8 @@ fmt:
 vet:
 	$(GO) vet $(PKG)
 
-# eBPF objects are committed, so this is only needed after editing kern/*.c.
+# Required once after cloning (and after editing kern/*.c): the objects are
+# not committed, so Linux builds fail until they are compiled.
 bpf:
 	bash scripts/build-bpf.sh
 
