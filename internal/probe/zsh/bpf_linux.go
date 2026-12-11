@@ -17,6 +17,7 @@ import (
 	"github.com/cilium/ebpf/ringbuf"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
+	"github.com/XingyunXing789/ecapture-study-project/internal/ebpfutil"
 )
 
 //go:embed zsh_bpf.o
@@ -31,12 +32,26 @@ type bpfImpl struct {
 	rd      *ringbuf.Reader
 	cancel  context.CancelFunc
 	running bool
+	pid     uint64
+	comm    string
+}
+
+// Configure stores the --pid/--comm filter values.
+func (b *bpfImpl) Configure(cfg domain.Configuration) {
+	if pf, ok := cfg.(processFilter); ok {
+		b.pid = pf.GetPid()
+		b.comm = pf.GetComm()
+	}
 }
 
 func (b *bpfImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 	spec, err := ebpf.LoadCollectionSpecFromReader(bytes.NewReader(bpfObj))
 	if err != nil {
 		return fmt.Errorf("zsh probe: parse eBPF object: %w", err)
+	}
+	// Kernel-side filtering: write pid/comm into the filter_cfg map.
+	if err := ebpfutil.ApplyProcessFilter(spec, b.pid, b.comm); err != nil {
+		return fmt.Errorf("zsh probe: apply process filter: %w", err)
 	}
 	// Section name does not imply program type with raw cilium/ebpf loading.
 	if prog, ok := spec.Programs["BPF_URETPROBE_ZSH_ZLEENTRY"]; ok {

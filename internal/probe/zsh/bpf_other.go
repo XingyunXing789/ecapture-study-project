@@ -12,6 +12,10 @@ import (
 // bpfImpl stub for non-Linux platforms: eBPF is Linux-only.
 type bpfImpl struct{}
 
+// Configure accepts the config for interface parity; there is nothing to
+// filter on a platform where the probe cannot run.
+func (b *bpfImpl) Configure(cfg domain.Configuration) {}
+
 func (b *bpfImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 	return fmt.Errorf("zsh probe: real capture requires Linux with root (use --dry-run for the mock)")
 }

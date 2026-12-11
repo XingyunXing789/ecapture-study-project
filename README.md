@@ -57,7 +57,8 @@ Beyond the original plan:
 | pcapng export for Wireshark (`--output pcapng`) | ✅ |
 | `mysql` probe (MySQL wire protocol, COM_QUERY decoding) | ✅ verified in WSL2 |
 | Repo hygiene: no binaries in Git, full `.gitignore` | ✅ |
-| `zsh` probe (uretprobe on ZLE `zleentry`) | ✅ |
+| `zsh` probe (uretprobe on ZLE `zleentry`) | ✅ verified in WSL2 |
+| Kernel-side `--pid`/`--comm` for bash + zsh too; mocks honor the same rule | ✅ verified in WSL2 |
 | Compile-time `domain.Event` / `StreamChunk` assertions in every probe | ✅ |
 | Build tooling: Makefile + `scripts/build-bpf.sh` | ✅ |
 | CHANGELOG covering all milestones | ✅ |
@@ -88,8 +89,9 @@ sudo ./ecapture-study mysql --output json     # SQL queries from mysqld
 Output formats: `--output text|json|csv|pcapng`, optional `--output-file events.log`,
 `--filter "<regex>"` to keep only matching events, and `--max-events N` to stop
 automatically. **Kernel-side** process filters `--pid N` / `--comm name` drop
-unrelated events inside the eBPF programs, before they reach the ringbuf.
-Every run ends with a one-line summary: `N events, M filtered out`.
+unrelated events inside the eBPF programs, before they reach the ringbuf
+(all uprobes; the mock probes apply the same rule so dry-run matches a real
+capture). Every run ends with a one-line summary: `N events, M filtered out`.
 
 `pcapng` output is binary and opens in Wireshark; each captured TLS chunk
 becomes one IPv4/TCP packet (link type DLT_RAW):

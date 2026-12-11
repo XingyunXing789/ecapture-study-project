@@ -3,6 +3,24 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.13.0
+
+### Added
+- Kernel-side `--pid`/`--comm` filtering for the `bash` and `zsh` probes
+  (`filter_cfg` array map + `skip_event()`), matching tls/redis/mysql so every
+  uprobe module drops non-matching events before the ringbuf.
+
+### Changed
+- Mock probes honor `--pid`/`--comm` with the same rule as the kernel
+  (exact pid, comm prefix), so `--dry-run` behaves like a real capture.
+- Mock events report comm without the executable path (`bash`, `zsh`),
+  matching what `bpf_get_current_comm` reports in real captures.
+
+### Verified
+- WSL2: real bash capture with `--comm bash` (2/2 commands), zero events with
+  `--comm zsh` while bash traffic flowed; real zsh capture via `zleentry`
+  auto-stopped at `--max-events 1`.
+
 ## 0.12.0
 
 ### Added
