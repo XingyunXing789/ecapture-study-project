@@ -203,6 +203,8 @@ everywhere; only the final phases need Linux (WSL2 Ubuntu).</p>
   <li><b><code>mysql</code> probe</b> — captures SQL from <code>mysqld</code> and decodes the wire protocol's <code>COM_QUERY</code> text (verified in WSL2: <code>SELECT 1</code>)</li>
   <li><b>pcapng export</b> — <code>--output pcapng</code> writes a Wireshark-openable capture; each TLS chunk becomes an IPv4/TCP packet (DLT_RAW, IP checksum computed, per-direction sequence numbers)</li>
   <li><b>YAML config file</b> — <code>-c/--config</code> fills any flag from disk with <code>flag &gt; file &gt; default</code> precedence; unknown keys rejected</li>
+  <li><b><code>zsh</code> probe</b> — uretprobe on ZLE's <code>zleentry</code> (zsh does not use readline); mock mode verified on Windows</li>
+  <li><b>Compile-time contract assertions</b> — every probe event asserts <code>domain.Event</code> (tls also <code>StreamChunk</code>), so a method rename breaks the build, not the output</li>
   <li><b>Kernel-side <code>--pid</code> / <code>--comm</code></b> — a <code>filter_cfg</code> array map is filled from Go before load; the BPF programs drop non-matching events before the ringbuf (verified: <code>--comm mysql</code> captured 0 events while traffic flowed)</li>
 </ul>
 

@@ -57,6 +57,8 @@ Beyond the original plan:
 | pcapng export for Wireshark (`--output pcapng`) | ✅ |
 | `mysql` probe (MySQL wire protocol, COM_QUERY decoding) | ✅ verified in WSL2 |
 | Repo hygiene: no binaries in Git, full `.gitignore` | ✅ |
+| `zsh` probe (uretprobe on ZLE `zleentry`) | ✅ |
+| Compile-time `domain.Event` / `StreamChunk` assertions in every probe | ✅ |
 | Build tooling: Makefile + `scripts/build-bpf.sh` | ✅ |
 | CHANGELOG covering all milestones | ✅ |
 | YAML config file (`-c`), flag > file > default precedence | ✅ |
@@ -77,6 +79,7 @@ Linux (WSL2 supported; root required for eBPF):
 ```
 sudo ./ecapture-study hello --output json     # every execve on the system
 sudo ./ecapture-study bash --output json      # every interactive bash command
+sudo ./ecapture-study zsh --output json       # every interactive zsh command
 sudo ./ecapture-study tls --output json       # TLS plaintext, both directions
 sudo ./ecapture-study redis --output json     # RESP commands from redis-server
 sudo ./ecapture-study mysql --output json     # SQL queries from mysqld

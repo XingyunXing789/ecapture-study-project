@@ -3,6 +3,17 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.12.0
+
+### Added
+- `zsh` probe: captures interactive zsh commands via a uretprobe on ZLE's
+  `zleentry` (zsh does not use readline; the ZLE entry point's return value is
+  the finished line). Mock mode with `--dry-run`, verified on Windows.
+- `scripts/zsh-smoke.sh`.
+- Compile-time contract assertions (`var _ domain.Event = (*Event)(nil)`) in
+  every probe package, plus `domain.StreamChunk` for the tls event, so a
+  method rename on an event breaks the build instead of the output.
+
 ## 0.11.1
 
 ### Removed

@@ -1,0 +1,85 @@
+// Package zsh implements zsh command capture.
+// Two implementations share one probe facade:
+//   - mock (any platform, --dry-run): synthetic events
+//   - eBPF uretprobe on /bin/zsh:zleentry (Linux + root)
+//
+// The facade picks the implementation in Initialize based on config.
+package zsh
+
+import (
+	"context"
+	"fmt"
+	"sync"
+
+	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
+)
+
+// dryRunConfig lets Initialize detect mock mode without importing config.
+type dryRunConfig interface {
+	GetDryRun() bool
+}
+
+type impl interface {
+	Start(ctx context.Context, ch chan<- domain.Event) error
+	Stop(ctx context.Context) error
+	Close() error
+	IsRunning() bool
+}
+
+// Probe is the facade registered in the factory.
+type Probe struct {
+	name   string
+	cfg    domain.Configuration
+	ch     chan domain.Event
+	impl   impl
+	ctx    context.Context
+	cancel context.CancelCauseFunc
+	mu     sync.Mutex
+}
+
+func NewProbe() (domain.Probe, error) {
+	return &Probe{name: "zsh", ch: make(chan domain.Event, 128)}, nil
+}
+
+func (p *Probe) Name() string { return p.name }
+
+func (p *Probe) Initialize(ctx context.Context, cfg domain.Configuration) error {
+	if cfg == nil {
+		return fmt.Errorf("zsh probe: configuration must not be nil")
+	}
+	if err := cfg.Validate(); err != nil {
+		return fmt.Errorf("zsh probe: invalid configuration: %w", err)
+	}
+	p.ctx, p.cancel = context.WithCancelCause(ctx)
+	p.cfg = cfg
+
+	if dr, ok := cfg.(dryRunConfig); ok && dr.GetDryRun() {
+		p.impl = &mockImpl{}
+	} else {
+		p.impl = &bpfImpl{}
+	}
+	return nil
+}
+
+func (p *Probe) Start(ctx context.Context) error {
+	if p.impl == nil {
+		return fmt.Errorf("zsh probe: not initialized")
+	}
+	return p.impl.Start(ctx, p.ch)
+}
+
+func (p *Probe) Events() <-chan domain.Event { return p.ch }
+
+func (p *Probe) Stop(ctx context.Context) error {
+	p.cancel(fmt.Errorf("probe stopped"))
+	return p.impl.Stop(ctx)
+}
+
+func (p *Probe) Close() error { return p.impl.Close() }
+
+func (p *Probe) IsRunning() bool {
+	if p.impl == nil {
+		return false
+	}
+	return p.impl.IsRunning()
+}
