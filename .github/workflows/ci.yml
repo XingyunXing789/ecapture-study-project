@@ -33,5 +33,13 @@ jobs:
       - name: Vet
         run: go vet ./...
 
+      # Same linter version as local runs (scripts: `golangci-lint run ./...`),
+      # config in .golangci.yml. Architecture boundaries are additionally
+      # enforced by internal/archtest inside the test suite below.
+      - name: Lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+
       - name: Test
         run: go test ./... -count=1

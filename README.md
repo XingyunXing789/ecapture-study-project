@@ -33,6 +33,8 @@ zero framework changes** — implement the interface, register, import.
 
 Full map, diagrams, the executable dependency rules, and a step-by-step
 "add a new probe" guide: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Design of the next milestone (real gotls probe):
+[docs/gotls-design.md](docs/gotls-design.md).
 
 ## Phases
 

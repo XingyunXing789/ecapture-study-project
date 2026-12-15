@@ -1,0 +1,15 @@
+# Normalize line endings: the repo is LF everywhere; force Go sources to LF
+# in the working tree too, so gofmt/golangci-lint behave the same on Windows
+# checkouts as on Linux CI (no phantom "modified" files).
+* text=auto
+*.go text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.sh text eol=lf
+
+# Binaries
+*.png binary
+*.exe binary
+*.o binary
+*.pcapng binary

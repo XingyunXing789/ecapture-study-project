@@ -9,7 +9,6 @@ package bash
 import (
 	"context"
 	"fmt"
-	"sync"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
 )
@@ -41,7 +40,6 @@ type Probe struct {
 	impl   impl
 	ctx    context.Context
 	cancel context.CancelCauseFunc
-	mu     sync.Mutex
 }
 
 func NewProbe() (domain.Probe, error) {

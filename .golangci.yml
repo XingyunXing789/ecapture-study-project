@@ -1,0 +1,26 @@
+version: "2"
+
+linters:
+  # The standard set: errcheck, govet, ineffassign, staticcheck, unused.
+  # Architecture rules live in internal/archtest (executable boundary checks);
+  # this file only guards code quality.
+  default: standard
+  enable:
+    - misspell
+    - unconvert
+    - unparam
+  settings:
+    errcheck:
+      # Progress/diagnostic writes to the log writer must never abort a
+      # capture run; a broken pipe on stderr is not a capture failure.
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+
+formatters:
+  enable:
+    - gofmt
+
+run:
+  timeout: 5m

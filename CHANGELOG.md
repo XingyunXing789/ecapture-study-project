@@ -3,6 +3,33 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.1
+
+### Added
+- `docs/gotls-design.md`: architecture design for the last mock-only probe —
+  which `crypto/tls` boundary to hook, Go internal ABI vs the C ABI used by
+  the OpenSSL `tls` probe, ELF symbol + ASLR address resolution in
+  `internal/ebpfutil`, data path, config additions, test strategy, and risks.
+  Design first, code later.
+- golangci-lint v2 in CI (`.golangci.yml`, pinned v2.16.0) with `errcheck`,
+  `staticcheck`, `unused`, `misspell`, `goformat`, plus the standard set.
+  Architecture rules remain in `internal/archtest`; lint guards code quality.
+- `.gitattributes`: force LF for Go sources so Windows checkouts cannot
+  produce phantom diffs or gofmt complaints that Linux CI never sees.
+
+### Fixed
+- `internal/archtest` passed on Windows but failed Linux CI: `bpf_linux.go`
+  files (and their `internal/ebpfutil` imports) are hidden by build
+  constraints outside Linux. The check now always inspects the GOOS=linux
+  dependency graph on every platform, and rule 3 whitelists `ebpfutil`.
+- Removed unused `sync.Mutex` fields from the bash and zsh probe facades
+  (found by the new linter).
+
+### Verified
+- Windows: build, vet, all tests, gofmt, golangci-lint (0 issues).
+- Cross-build: `GOOS=linux go build ./...` succeeds.
+- CI run for the archtest fix: success.
+
 ## 0.14.0
 
 ### Added
