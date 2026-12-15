@@ -109,7 +109,11 @@ func (p *Probe) readLoop(ctx context.Context) {
 		fmt.Fprintf(stdErr, "[hello] ringbuf reader: %v\n", err)
 		return
 	}
-	defer rd.Close()
+	defer func() {
+		if err := rd.Close(); err != nil {
+			fmt.Fprintf(stdErr, "[hello] ringbuf reader close: %v\n", err)
+		}
+	}()
 
 	for {
 		select {
