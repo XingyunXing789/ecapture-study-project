@@ -3,6 +3,7 @@
 .trae/
 .vscode/
 .idea/
+.workbuddy/
 
 # Build outputs
 bin/
