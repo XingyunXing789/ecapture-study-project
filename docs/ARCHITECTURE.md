@@ -1,0 +1,172 @@
+# Architecture
+
+This document explains **why the code is shaped the way it is**: which module
+owns which responsibility, which direction dependencies may point, and how to
+extend or debug the system. It is the map you keep in your head when you plan a
+change — so that "add a feature" means "add a module", not "rewrite everything".
+
+> Study context: this layout re-implements the architecture of
+> [gojue/ecapture](https://github.com/gojue/ecapture) (Apache 2.0, by CFC4N).
+> The goal is to understand the architecture, not to copy the code.
+
+## The problem this architecture solves
+
+The naive way to build an eBPF capture tool is one directory with a `main.go`
+that does everything: parses flags, loads eBPF programs, reads ring buffers,
+decodes protocols, prints output. It works — until you add the second
+capture module. Then the third. Every new protocol drags another `switch`
+into the loop, output code learns about each probe's fields, and a change in
+one module breaks another. That is the "AI-generated spaghetti" failure mode:
+features are glued, not layered, so the cost of the next feature grows
+instead of staying constant.
+
+The fix is a single rule: **the framework knows contracts, not modules.**
+
+## Module map
+
+| Package | Responsibility | May import (project-internal) |
+|---|---|---|
+| `main.go` | process entry, 3 lines | `cli` |
+| `cli` | `cobra` bootstrap, signal handling | `cli/cmd` |
+| `cli/cmd` | parse flags, build config, hand over to Runner | `config`, `factory`, `runtime`, blank imports of `probe/*` |
+| `internal/runtime` | the capture lifecycle: wire probe → dispatcher → writers, run until done | `config`, `domain`, `events`, `factory`, `output` |
+| `internal/factory` | probe registry (name → constructor) | `domain` |
+| `internal/probe/*` | one capture module per package: eBPF attach, decode into `domain.Event` | `domain`, `factory` (registration only) |
+| `internal/events` | dispatcher: pulls events, applies the regex matcher, fans out to writers | `domain`, `output` |
+| `internal/output` | encoders (text/json/csv/pcapng) and writers (stdout/file) | `domain` |
+| `internal/config` | validated settings, YAML loading, flag > file > default precedence | — |
+| `internal/domain` | the contracts: `Event`, `Probe`, `Configuration`, `StreamChunk` | — (nothing) |
+| `internal/ebpfutil` | kernel-side pid/comm filter map loading | `domain` |
+| `internal/archtest` | architecture conformance tests (see below) | — |
+| `kern/*.c` | eBPF programs, compiled to objects, loaded by `probe/*/bpf_linux.go` | — |
+
+Two ideas keep this table small:
+
+1. **`domain` is the bottom layer.** It defines the four interfaces everyone
+   else speaks (`Event`, `Probe`, `Configuration`, `StreamChunk`) and imports
+   no project package. Because every layer depends only on contracts,
+   replacing a probe or an encoder never touches its neighbors.
+2. **Probes self-register.** Each probe package has a `register.go` whose
+   `init()` calls `factory.RegisterProbe("bash", NewProbe)`. The factory
+   learns about new modules at import time, so *adding a probe is a new
+   directory plus one blank import in `cli/cmd` — zero framework changes.*
+
+## Data flow
+
+```mermaid
+flowchart LR
+    subgraph kernel[Linux kernel]
+        TP[tracepoints / uprobes] --> RB[(ringbuf)]
+    end
+    subgraph probe["internal/probe/<name>"]
+        A[attach eBPF] --> B[read ringbuf]
+        B --> C[decode bytes -> Event]
+    end
+    RB --> B
+    C -->|"chan domain.Event"| D
+    subgraph events[internal/events]
+        D[Dispatcher] -->|matcher: --filter regex| E{encoder}
+    end
+    E -->|text / json / csv / pcapng| W1[stdout]
+    E -->|same bytes| W2[--output-file]
+```
+
+On Windows (or `--dry-run`), the same pipeline runs with a mock generator in
+place of the kernel box — same `Probe` interface, same dispatcher, same
+encoders. That is what makes the framework testable without root or Linux.
+
+## Lifecycle of one run
+
+```mermaid
+sequenceDiagram
+    participant U as user
+    participant C as cli/cmd
+    participant R as runtime.Runner
+    participant F as factory
+    participant P as Probe
+    participant D as Dispatcher
+
+    U->>C: ecapture-study bash --output json
+    C->>C: parse flags, load YAML (flag > file > default)
+    C->>R: Runner.Run(ctx)
+    R->>F: CreateProbe("bash")
+    F-->>R: probe (registered in init())
+    R->>P: Initialize(ctx, cfg)   // validate, open maps; no capture yet
+    R->>P: Start(ctx)            // attach eBPF, start ringbuf reader
+    loop until ctx cancelled or --max-events
+        P-->>D: Event
+        D->>D: apply --filter matcher
+        D-->>U: encoded line(s)
+    end
+    R->>P: Stop(ctx), Close()
+    R-->>U: "N events, M filtered out" + top sources
+```
+
+Note the deliberate split between `Initialize` (prepare, fail fast on bad
+config) and `Start` (begin capture). A probe that cannot initialize must never
+half-start; a probe that started must always be stopped from `Runner.Run`,
+which owns the whole lifecycle so nothing leaks.
+
+## The rules are executable
+
+Everything above is enforced by `internal/archtest/architecture_test.go`,
+which runs in CI with the unit tests. The checks:
+
+1. `internal/domain` imports no project package (bottom layer).
+2. Probe packages never import each other (siblings, not dependents).
+3. Probes import only `domain` and `factory`.
+4. Low-level packages never import `cli` or `runtime` (dependencies point downward).
+5. Only `cli`, `runtime`, and probes touch `factory` (registration points).
+6. The CLI layer imports only `config`, `factory`, `runtime`, and probe
+   blank imports (parsing stays thin).
+7. No new top-level packages outside `cli/` and `internal/`.
+
+If you break a rule, the failure message names the offending import — fix
+the design, do not silence the test. Rules that live in a document rot;
+rules that fail the build are maintained by everyone for free.
+
+## How to add a new probe (the payoff)
+
+Example: a `postgres` probe. You touch **one new directory and one line**:
+
+1. `kern/postgres_kern.c` — the eBPF program (e.g. tracepoint on `read`).
+2. `internal/probe/postgres/` — five files:
+   - `event.go`: struct implementing `domain.Event` (+ `StreamChunk` if it
+     carries directional plaintext),
+   - `probe.go`: lifecycle, ringbuf reading, decoding,
+   - `bpf_linux.go` / `bpf_other.go`: load/attach the object; stub elsewhere,
+   - `mock.go` (optional): same-interface generator for dry-run/tests,
+   - `register.go`: `func init() { factory.RegisterProbe("postgres", NewProbe) }`.
+3. `cli/cmd/postgres.go`: one cobra command calling `runtime.Runner` — copy of
+   `bash.go` with names changed.
+4. One blank import in an existing command file so `init()` runs.
+
+Nothing in `factory`, `events`, `output`, `runtime`, or `domain` changes. The
+compile-time assertion `var _ domain.Event = (*Event)(nil)` in each probe
+guarantees the contract at build time; the archtest guarantees the boundaries.
+
+## How to debug when something goes wrong
+
+- **"unknown probe type"** — the package was never imported, so `init()` never
+  ran. Check the blank import list in `cli/cmd`.
+- **No events at all** — walk the pipeline backwards: is the probe running
+  (`IsRunning`)? does the eBPF map receive anything (check `--pid`/`--comm`
+  kernel filters — they drop events *before* the ringbuf)? is `--filter`
+  regex matching what you expect? Only then suspect decoding.
+- **Events stop under load** — look at the channel buffers and the
+  dispatcher drain path; `Stop` is context-aware so shutdown drains first.
+- **Wrong output for a new probe** — the bug is in your `Event.Fields()` /
+  `String()`, not in the encoders; encoders are format-only and already
+  tested. This is the point of the boundary.
+- **CI fails on archtest** — you added an import the architecture forbids.
+  Reread the failing rule above; move the shared code into `domain` or
+  behind an interface instead of suppressing the test.
+
+## Where the design is heading
+
+- `gotls` is still mock-only: a real implementation needs uprobes on Go
+  binaries (`crypto/tls` internals, DWARF/`.gopclntab` symbol resolution) —
+  the next meaningful milestone.
+- The `--dry-run` mock path and the real path must stay behaviorally
+  identical (mocks honor kernel-side `--pid`/`--comm` filtering) so tests on
+  Windows predict real captures on Linux.

@@ -3,6 +3,24 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.0
+
+### Added
+- `docs/ARCHITECTURE.md`: the full module map, mermaid diagrams for data flow
+  and lifecycle, the dependency rules, a step-by-step "add a new probe" guide,
+  and a "how to debug" section. Architecture understanding is the point of
+  this study project; the document is the map.
+- `internal/archtest`: architecture conformance tests ("fitness functions")
+  that fail the build when a module boundary is crossed — domain stays the
+  bottom layer, probes stay isolated, dependencies only point downward, the
+  CLI layer stays thin, and the factory is touched only at registration
+  points. Rules that live in a document rot; rules that fail CI are kept.
+
+### Verified
+- Mutation-tested the guard: injecting a forbidden `probe -> output` import
+  fails the corresponding rule with a message naming the offending import;
+  reverting restores a green build.
+
 ## 0.13.0
 
 ### Added

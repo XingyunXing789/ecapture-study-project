@@ -31,6 +31,9 @@ Key design (same as upstream): the framework only knows the `domain.Probe`
 interface. Each module self-registers via `init()`, so **adding a probe requires
 zero framework changes** — implement the interface, register, import.
 
+Full map, diagrams, the executable dependency rules, and a step-by-step
+"add a new probe" guide: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ## Phases
 
 | Phase | Scope | Status |
@@ -63,6 +66,8 @@ Beyond the original plan:
 | Build tooling: Makefile + `scripts/build-bpf.sh` | ✅ |
 | CHANGELOG covering all milestones | ✅ |
 | YAML config file (`-c`), flag > file > default precedence | ✅ |
+| Architecture doc with diagrams ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) | ✅ |
+| Architecture conformance tests: module boundaries enforced in CI | ✅ |
 
 ## Usage
 
