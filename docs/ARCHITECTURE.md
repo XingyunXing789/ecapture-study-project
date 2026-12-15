@@ -31,12 +31,12 @@ The fix is a single rule: **the framework knows contracts, not modules.**
 | `cli/cmd` | parse flags, build config, hand over to Runner | `config`, `factory`, `runtime`, blank imports of `probe/*` |
 | `internal/runtime` | the capture lifecycle: wire probe → dispatcher → writers, run until done | `config`, `domain`, `events`, `factory`, `output` |
 | `internal/factory` | probe registry (name → constructor) | `domain` |
-| `internal/probe/*` | one capture module per package: eBPF attach, decode into `domain.Event` | `domain`, `factory` (registration only) |
+| `internal/probe/*` | one capture module per package: eBPF attach, decode into `domain.Event` | `domain`, `factory` (registration only), `ebpfutil` (eBPF support) |
 | `internal/events` | dispatcher: pulls events, applies the regex matcher, fans out to writers | `domain`, `output` |
 | `internal/output` | encoders (text/json/csv/pcapng) and writers (stdout/file) | `domain` |
 | `internal/config` | validated settings, YAML loading, flag > file > default precedence | — |
 | `internal/domain` | the contracts: `Event`, `Probe`, `Configuration`, `StreamChunk` | — (nothing) |
-| `internal/ebpfutil` | kernel-side pid/comm filter map loading | `domain` |
+| `internal/ebpfutil` | kernel-side pid/comm filter map loading, shared by the real probes | — (stdlib / cilium only) |
 | `internal/archtest` | architecture conformance tests (see below) | — |
 | `kern/*.c` | eBPF programs, compiled to objects, loaded by `probe/*/bpf_linux.go` | — |
 
@@ -110,11 +110,18 @@ which owns the whole lifecycle so nothing leaks.
 ## The rules are executable
 
 Everything above is enforced by `internal/archtest/architecture_test.go`,
-which runs in CI with the unit tests. The checks:
+which runs in CI with the unit tests. The checks always inspect the
+**GOOS=linux dependency graph**, on every platform: the Linux graph is the
+superset, because only there do the `bpf_linux.go` files (and their imports)
+exist — a violation hidden behind a build constraint fails on any laptop,
+not only on Linux CI.
+
+The checks:
 
 1. `internal/domain` imports no project package (bottom layer).
 2. Probe packages never import each other (siblings, not dependents).
-3. Probes import only `domain` and `factory`.
+3. Probes import only `domain`, `factory`, and `ebpfutil` (the shared eBPF
+   support library).
 4. Low-level packages never import `cli` or `runtime` (dependencies point downward).
 5. Only `cli`, `runtime`, and probes touch `factory` (registration points).
 6. The CLI layer imports only `config`, `factory`, `runtime`, and probe

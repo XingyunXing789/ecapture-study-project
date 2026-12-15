@@ -22,6 +22,7 @@ package archtest
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -53,13 +54,25 @@ func (p pkgInfo) internalImports() []string {
 	return out
 }
 
+// probeAllowedImports is the whitelist rule 3 enforces: the contracts, the
+// registry, and the shared eBPF support library. Anything else a probe
+// needs belongs behind one of those facades.
+var probeAllowedImports = map[string]bool{
+	module + "/internal/domain":   true,
+	module + "/internal/factory":  true,
+	module + "/internal/ebpfutil": true,
+}
+
 func listPackages(t *testing.T) []pkgInfo {
 	t.Helper()
 
-	// `go list -json <pattern>` emits a stream of JSON objects, not an array,
-	// so decode incrementally. The import-path pattern works from any
-	// directory inside the module, including this test's package dir.
+	// Always inspect the GOOS=linux dependency graph, on every platform.
+	// The Linux graph is the superset: it includes the bpf_linux.go files
+	// (and their imports) that build constraints hide on Windows, so a
+	// boundary violation in eBPF-only code fails on a laptop too, not
+	// only on Linux CI.
 	cmd := exec.Command("go", "list", "-json", module+"/...")
+	cmd.Env = append(os.Environ(), "GOOS=linux")
 	var stdout bytes.Buffer
 	cmd.Stdout = &stdout
 	if err := cmd.Run(); err != nil {
@@ -116,21 +129,17 @@ func TestProbesDoNotImportEachOther(t *testing.T) {
 	}
 }
 
-// Rule 3: a probe package may only see the contracts (domain) and the
-// registry (factory). Anything else a probe needs belongs behind one of
-// those two interfaces.
-func TestProbesOnlyImportDomainAndFactory(t *testing.T) {
-	allowed := map[string]bool{
-		module + "/internal/domain":  true,
-		module + "/internal/factory": true,
-	}
+// Rule 3: a probe package may only see the contracts (domain), the registry
+// (factory), and the shared eBPF support library (ebpfutil). Anything else a
+// probe needs belongs behind one of those facades.
+func TestProbesOnlyImportDomainFactoryAndEbpfutil(t *testing.T) {
 	for _, p := range listPackages(t) {
 		if !isProbe(p.ImportPath) {
 			continue
 		}
 		for _, imp := range p.internalImports() {
-			if !allowed[imp] {
-				t.Errorf("%s imports %s — probes may only import internal/domain and internal/factory",
+			if !probeAllowedImports[imp] {
+				t.Errorf("%s imports %s — probes may only import internal/domain, internal/factory and internal/ebpfutil",
 					p.ImportPath, imp)
 			}
 		}
