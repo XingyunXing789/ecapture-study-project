@@ -132,6 +132,16 @@ If you break a rule, the failure message names the offending import — fix
 the design, do not silence the test. Rules that live in a document rot;
 rules that fail the build are maintained by everyone for free.
 
+## eBPF object contract
+
+`internal/ebpfcheck/objects_linux_test.go` runs on Linux CI, after
+`scripts/build-bpf.sh` has compiled the objects. It parses every `.o` with
+`cilium/ebpf` (the same loader the probes use) and asserts that every
+`Programs[...]` / `Maps[...]` name the Go side looks up actually exists in the
+object. A rename in `kern/*.c` that previously caused a runtime
+"program not found in object" now fails a test instead. It skips on machines
+without compiled objects, so Windows developers are unaffected.
+
 ## How to add a new probe (the payoff)
 
 Example: a `postgres` probe. You touch **one new directory and one line**:

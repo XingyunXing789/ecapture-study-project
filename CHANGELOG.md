@@ -3,6 +3,20 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.2
+
+### Added
+- `internal/ebpfcheck/objects_linux_test.go`: Linux-only contract test that
+  parses each compiled `.o` with cilium/ebpf and asserts every program/map
+  name used by the Go probes exists. Turns C/Go name drift (previously a
+  runtime "program not found") into a test failure on CI. Skips when no
+  objects are built, so Windows development stays green.
+
+### Verified
+- Objects compiled in WSL2 were parsed locally: all 6 objects valid, all 13
+  program names and the `events`/`filter_cfg` maps match the Go lookup table;
+  the new test passed against them.
+
 ## 0.14.1
 
 ### Added

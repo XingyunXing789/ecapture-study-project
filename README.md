@@ -70,6 +70,7 @@ Beyond the original plan:
 | YAML config file (`-c`), flag > file > default precedence | ✅ |
 | Architecture doc with diagrams ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) | ✅ |
 | Architecture conformance tests: module boundaries enforced in CI | ✅ |
+| eBPF object ↔ Go contract test on Linux CI (C/Go name mismatch caught early) | ✅ |
 
 ## Usage
 
