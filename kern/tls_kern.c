@@ -6,7 +6,7 @@
 //     we stash the buffer pointer on entry and read it from a uretprobe.
 //     Return-value registers are not reliable at return time, hence the map.
 //
-// Same technique as upstream kern/openssl.h (Apache 2.0), re-implemented.
+// Same technique as upstream kern/openssl.h; independently re-implemented.
 #include "vmlinux.h"
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_tracing.h>

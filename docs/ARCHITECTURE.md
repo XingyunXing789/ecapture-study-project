@@ -6,7 +6,7 @@ extend or debug the system. It is the map you keep in your head when you plan a
 change — so that "add a feature" means "add a module", not "rewrite everything".
 
 > Study context: this layout re-implements the architecture of
-> [gojue/ecapture](https://github.com/gojue/ecapture) (Apache 2.0, by CFC4N).
+> [gojue/ecapture](https://github.com/gojue/ecapture) (by CFC4N) independently.
 > The goal is to understand the architecture, not to copy the code.
 
 ## The problem this architecture solves

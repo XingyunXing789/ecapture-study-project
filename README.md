@@ -6,9 +6,9 @@ A study project that **rebuilds the architecture of [gojue/ecapture](https://git
 step by step: a modular event-capture framework where eBPF probes feed a
 dispatcher and output pipeline.
 
-> Upstream program: **eCapture** by CFC4N and contributors, Apache License 2.0.
-> This project re-implements its concepts independently for learning. Original
-> analysis documentation: [docs/index.html](docs/index.html).
+> Architecture reference: **eCapture** by CFC4N and contributors. This project
+> re-implements its concepts independently for learning; no upstream source
+> code was copied. Original analysis documentation: [docs/index.html](docs/index.html).
 
 ## Architecture
 
@@ -147,6 +147,11 @@ Make targets: `bpf`, `build`, `linux`, `release`, `test`, `fmt`, `vet`, `clean`.
 
 ## License
 
-Apache License 2.0 — see [LICENSE](LICENSE). Attribution: upstream eCapture by
-CFC4N (https://github.com/gojue/ecapture). This study project states changes:
-independent re-implementation of the architecture, no upstream source copied.
+All rights reserved for now. The license will be decided as the project evolves.
+Feedback, issues and discussions are welcome.
+For permission to use, please open an issue or contact me.
+
+Architecture reference: eCapture by CFC4N (https://github.com/gojue/ecapture).
+This is an independent re-implementation: the architecture and ideas were
+studied, no upstream source code was copied. The `SEC("license")` declarations
+in `kern/*.c` are eBPF kernel requirements, not a license grant for this repo.

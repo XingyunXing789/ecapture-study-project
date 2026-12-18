@@ -1,5 +1,5 @@
 // Package domain defines the framework contracts.
-// Re-implementation of gojue/ecapture's internal/domain concept (Apache 2.0 upstream).
+// Independent re-implementation of the contract layer concept from gojue/ecapture.
 package domain
 
 import (

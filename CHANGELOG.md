@@ -3,6 +3,18 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.4
+
+### Changed
+- Repository license changed from Apache 2.0 to **all rights reserved for now**,
+  with the final license to be decided as the project evolves. The Apache 2.0
+  `LICENSE` file was removed; README, CLI help, source headers, and the analysis
+  page now state the new status consistently and invite feedback via issues.
+- Upstream eCapture is still credited as the architecture reference, with an
+  explicit note that no upstream source code was copied. The eBPF
+  `SEC("license")` declarations are unchanged: they are kernel requirements,
+  not a repository license.
+
 ## 0.14.3
 
 ### Fixed

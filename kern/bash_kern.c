@@ -1,7 +1,7 @@
 // Phase 4: bash command capture via uretprobe on readline().
 // bash calls readline() interactively; the return value (RAX) is a char*
 // to the entered command. We read it with bpf_probe_read_user_str.
-// Same technique as upstream kern/bash_kern.c (Apache 2.0), re-implemented.
+// Same technique as upstream kern/bash_kern.c; independently re-implemented.
 #include "vmlinux.h"
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_tracing.h>

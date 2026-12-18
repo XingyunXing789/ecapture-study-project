@@ -13,7 +13,7 @@ import (
 
 const (
 	CliName     = "ecapture-study"
-	CliVersion  = "0.14.3"
+	CliVersion  = "0.14.4"
 	CliHomepage = "https://github.com/XingyunXing789/ecapture-study-project"
 	CliUpstream = "https://github.com/gojue/ecapture"
 	CliAuthor   = "XingyunXing789 (study project, inspired by gojue/ecapture by CFC4N)"
@@ -35,7 +35,7 @@ gojue/ecapture (https://github.com/gojue/ecapture) step by step:
   Phase 4: bash command capture module                done - uretprobe on readline
   Phase 5: TLS plaintext capture                      done - uprobe on SSL_write
 
-Upstream project by CFC4N, Apache License 2.0.`,
+Architecture reference: gojue/ecapture by CFC4N. No license - all rights reserved.`,
 	Example: `ecapture-study --help
 ecapture-study --version
 ecapture-study list

@@ -2,7 +2,7 @@
 // zsh does not use readline; interactive lines pass through the Zsh Line
 // Editor (ZLE). zleentry() is the ZLE entry point whose return value is a
 // char* to the finished line, so the same return-probe technique as the
-// bash module applies. Same concept as upstream kern/zsh_kern.c (Apache 2.0),
+// bash module applies. Same concept as upstream kern/zsh_kern.c;
 // re-implemented independently.
 #include "vmlinux.h"
 #include <bpf/bpf_helpers.h>
