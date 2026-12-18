@@ -68,14 +68,18 @@ func (r *Runner) Run(ctx context.Context) error {
 	if err := probe.Start(ctx); err != nil {
 		return err
 	}
+	// A started probe owns resources (attached programs, ringbuf readers).
+	// Release them on every exit path, including a dispatcher error, so a
+	// failed run cannot leave eBPF programs or readers behind.
+	defer func() {
+		_ = probe.Stop(context.Background())
+		_ = probe.Close()
+	}()
 	fmt.Fprintf(r.Log, "[*] probe %q started\n[*] press Ctrl+C to stop\n", probe.Name())
 
 	if err := dispatcher.Run(ctx, events.Limit(probe.Events(), r.Cfg.MaxEvents)); err != nil {
 		return err
 	}
-
-	_ = probe.Stop(context.Background())
-	_ = probe.Close()
 
 	processed, dropped := dispatcher.Stats()
 	fmt.Fprintf(r.Log, "[*] probe %q stopped: %d events, %d filtered out\n",

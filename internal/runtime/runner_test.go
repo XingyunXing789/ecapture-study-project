@@ -3,9 +3,12 @@ package runtime
 import (
 	"context"
 	"io"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/config"
+	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
 	"github.com/XingyunXing789/ecapture-study-project/internal/factory"
 
 	// Registers the bash probe so the runner can construct it.
@@ -31,5 +34,82 @@ func TestRunnerNeedsNoCobra(t *testing.T) {
 	// Run to completion with a one-event limit; must not panic or block.
 	if err := r.Run(context.Background()); err != nil {
 		t.Fatalf("run: %v", err)
+	}
+}
+
+// cleanupProbeType is registered only by this test file so the runner can be
+// driven with a probe whose Stop/Close calls are observable.
+const cleanupProbeType factory.ProbeType = "runtime-cleanup-test"
+
+var (
+	cleanupStopped atomic.Bool
+	cleanupClosed  atomic.Bool
+)
+
+func init() {
+	ctor := func() (domain.Probe, error) {
+		return &cleanupProbe{
+			ch:      make(chan domain.Event, 1),
+			stopped: &cleanupStopped,
+			closed:  &cleanupClosed,
+		}, nil
+	}
+	if err := factory.RegisterProbe(cleanupProbeType, ctor); err != nil {
+		panic(err)
+	}
+}
+
+// failingEvent carries a value json.Marshal cannot encode, so the JSON
+// encoder fails while the dispatcher consumes it and Run returns an error.
+type failingEvent struct{}
+
+func (failingEvent) Type() string           { return "failing" }
+func (failingEvent) Time() time.Time        { return time.Unix(0, 0) }
+func (failingEvent) Source() string         { return "test" }
+func (failingEvent) String() string         { return "failing" }
+func (failingEvent) Fields() map[string]any { return map[string]any{"bad": make(chan int)} }
+
+type cleanupProbe struct {
+	ch      chan domain.Event
+	stopped *atomic.Bool
+	closed  *atomic.Bool
+}
+
+func (p *cleanupProbe) Name() string { return "cleanup-test" }
+func (p *cleanupProbe) Initialize(context.Context, domain.Configuration) error {
+	return nil
+}
+func (p *cleanupProbe) Start(context.Context) error {
+	p.ch <- failingEvent{}
+	return nil
+}
+func (p *cleanupProbe) Events() <-chan domain.Event { return p.ch }
+func (p *cleanupProbe) Stop(context.Context) error {
+	p.stopped.Store(true)
+	return nil
+}
+func (p *cleanupProbe) Close() error {
+	p.closed.Store(true)
+	return nil
+}
+func (p *cleanupProbe) IsRunning() bool { return false }
+
+// A probe must be stopped and closed on every exit after Start, including a
+// dispatcher error. Otherwise attached eBPF programs and ringbuf readers leak.
+func TestRunnerCleansUpProbeOnDispatcherError(t *testing.T) {
+	cleanupStopped.Store(false)
+	cleanupClosed.Store(false)
+
+	cfg := &config.CommonConfig{OutputFormat: "json"}
+	r := &Runner{Cfg: cfg, Type: cleanupProbeType, Log: io.Discard}
+
+	if err := r.Run(context.Background()); err == nil {
+		t.Fatal("expected a dispatcher error from an unmarshalable event")
+	}
+	if !cleanupStopped.Load() {
+		t.Error("probe.Stop was not called after the dispatcher failed")
+	}
+	if !cleanupClosed.Load() {
+		t.Error("probe.Close was not called after the dispatcher failed")
 	}
 }

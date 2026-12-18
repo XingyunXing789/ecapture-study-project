@@ -3,6 +3,23 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.3
+
+### Fixed
+- `internal/runtime.Runner.Run` returned early when the dispatcher failed,
+  skipping `probe.Stop` and `probe.Close`. A started probe now releases its
+  resources on every exit path, so a failed capture cannot leave eBPF programs
+  or ringbuf readers attached.
+- `cli/cmd/root.go` still reported version 0.14.0 while the changelog had
+  reached 0.14.2; the version string now tracks the current patch version.
+
+### Verified
+- New regression test in `internal/runtime/runner_test.go`: a probe whose event
+  fails JSON encoding is still stopped and closed. The test failed before the
+  fix and passes after it.
+- Windows: build, vet, all tests, golangci-lint (0 issues); cross-build
+  `GOOS=linux go build ./...`.
+
 ## 0.14.2
 
 ### Added
