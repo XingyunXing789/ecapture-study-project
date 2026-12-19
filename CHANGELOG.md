@@ -3,6 +3,22 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.5
+
+### Fixed
+- `events.Limit` forwarded events from a goroutine that could stay blocked
+  forever on an unbuffered send when the consumer stopped early (a dispatcher
+  error, a signal, or an abandoned channel). It now selects on a context, and
+  `runtime.Runner` cancels that context on every exit path, so a failed run
+  no longer leaks one goroutine per capture.
+
+### Verified
+- New `internal/events` test: cancellation releases a forwarder already
+  blocked on its send; new `internal/runtime` test: the runner cancels the
+  context it passes to the probe before returning.
+- Windows: build, vet, all tests, golangci-lint (0 issues); cross-build
+  `GOOS=linux go build ./...`.
+
 ## 0.14.4
 
 ### Changed

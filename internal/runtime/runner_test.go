@@ -113,3 +113,54 @@ func TestRunnerCleansUpProbeOnDispatcherError(t *testing.T) {
 		t.Error("probe.Close was not called after the dispatcher failed")
 	}
 }
+
+// contextProbeType is registered only by this file so the test can observe
+// the context the runner hands to a probe.
+const contextProbeType factory.ProbeType = "runtime-context-test"
+
+var observedCtx = make(chan context.Context, 1)
+
+func init() {
+	ctor := func() (domain.Probe, error) {
+		return &contextProbe{}, nil
+	}
+	if err := factory.RegisterProbe(contextProbeType, ctor); err != nil {
+		panic(err)
+	}
+}
+
+type contextProbe struct{}
+
+func (p *contextProbe) Name() string { return "context-test" }
+func (p *contextProbe) Initialize(ctx context.Context, _ domain.Configuration) error {
+	observedCtx <- ctx
+	return nil
+}
+func (p *contextProbe) Start(context.Context) error { return nil }
+func (p *contextProbe) Events() <-chan domain.Event {
+	ch := make(chan domain.Event)
+	close(ch)
+	return ch
+}
+func (p *contextProbe) Stop(context.Context) error { return nil }
+func (p *contextProbe) Close() error               { return nil }
+func (p *contextProbe) IsRunning() bool            { return false }
+
+// The runner must cancel the context shared with the event-limit helper when
+// it returns, otherwise a consumer that stops early leaves a sender blocked.
+func TestRunnerCancelsRunContextOnReturn(t *testing.T) {
+	cfg := &config.CommonConfig{OutputFormat: "text"}
+	r := &Runner{Cfg: cfg, Type: contextProbeType, Log: io.Discard}
+
+	if err := r.Run(context.Background()); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	select {
+	case ctx := <-observedCtx:
+		if ctx.Err() == nil {
+			t.Fatal("runner did not cancel the context passed to the probe")
+		}
+	default:
+		t.Fatal("probe was never initialized")
+	}
+}

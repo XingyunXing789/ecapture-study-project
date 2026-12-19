@@ -1,6 +1,7 @@
 package events
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -15,7 +16,7 @@ func TestLimitTruncates(t *testing.T) {
 	close(src)
 
 	var got int
-	for range Limit(src, 2) {
+	for range Limit(context.Background(), src, 2) {
 		got++
 	}
 	if got != 2 {
@@ -25,7 +26,7 @@ func TestLimitTruncates(t *testing.T) {
 
 func TestLimitDisabledWhenZero(t *testing.T) {
 	src := make(chan domain.Event)
-	if Limit(src, 0) != src {
+	if Limit(context.Background(), src, 0) != src {
 		t.Fatal("limit 0 should return the source channel unchanged")
 	}
 }
@@ -40,7 +41,7 @@ func TestLimitSourceClosedEarly(t *testing.T) {
 	done := make(chan int)
 	go func() {
 		var got int
-		for range Limit(src, 100) {
+		for range Limit(context.Background(), src, 100) {
 			got++
 		}
 		done <- got
@@ -53,5 +54,34 @@ func TestLimitSourceClosedEarly(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("limit did not finish after source closed")
+	}
+}
+
+// A cancelled context must release a forwarder blocked on an unbuffered send,
+// otherwise every early dispatcher exit leaks a goroutine.
+func TestLimitStopsOnContextCancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	src := make(chan domain.Event, 2)
+	src <- &chanEvent{}
+	src <- &chanEvent{}
+
+	out := Limit(ctx, src, 10)
+	if _, ok := <-out; !ok {
+		t.Fatal("first event was not forwarded")
+	}
+	// At this point the forwarder holds the second event and is blocked
+	// sending it: nobody is reading out until after the cancellation.
+	cancel()
+
+	deadline := time.After(2 * time.Second)
+	for {
+		select {
+		case _, ok := <-out:
+			if !ok {
+				return
+			}
+		case <-deadline:
+			t.Fatal("limit did not stop after context cancellation")
+		}
 	}
 }

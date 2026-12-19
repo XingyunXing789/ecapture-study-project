@@ -107,6 +107,11 @@ config) and `Start` (begin capture). A probe that cannot initialize must never
 half-start; a probe that started must always be stopped from `Runner.Run`,
 which owns the whole lifecycle so nothing leaks.
 
+The same ownership rule applies to `--max-events`: `events.Limit` forwards
+events from its own goroutine, so `Runner.Run` derives a cancelable context and
+cancels it on every return. A dispatcher error or early stop cannot leave a
+forwarder blocked on an abandoned channel.
+
 ## The rules are executable
 
 Everything above is enforced by `internal/archtest/architecture_test.go`,

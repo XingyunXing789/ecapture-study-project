@@ -27,6 +27,12 @@ type Runner struct {
 // Run wires factory -> probe -> dispatcher -> writers and blocks until the
 // context is cancelled or the event limit is reached.
 func (r *Runner) Run(ctx context.Context) error {
+	// The limit helper forwards events in its own goroutine. Cancel that
+	// goroutine on every exit path, including errors and early cancellation,
+	// so a failed run cannot leave a sender blocked on an abandoned channel.
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
 	probe, err := factory.CreateProbe(r.Type)
 	if err != nil {
 		return err
@@ -62,10 +68,10 @@ func (r *Runner) Run(ctx context.Context) error {
 		})
 	}
 
-	if err := probe.Initialize(ctx, r.Cfg); err != nil {
+	if err := probe.Initialize(runCtx, r.Cfg); err != nil {
 		return err
 	}
-	if err := probe.Start(ctx); err != nil {
+	if err := probe.Start(runCtx); err != nil {
 		return err
 	}
 	// A started probe owns resources (attached programs, ringbuf readers).
@@ -77,7 +83,7 @@ func (r *Runner) Run(ctx context.Context) error {
 	}()
 	fmt.Fprintf(r.Log, "[*] probe %q started\n[*] press Ctrl+C to stop\n", probe.Name())
 
-	if err := dispatcher.Run(ctx, events.Limit(probe.Events(), r.Cfg.MaxEvents)); err != nil {
+	if err := dispatcher.Run(runCtx, events.Limit(runCtx, probe.Events(), r.Cfg.MaxEvents)); err != nil {
 		return err
 	}
 
