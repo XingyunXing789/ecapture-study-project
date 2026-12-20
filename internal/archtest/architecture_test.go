@@ -54,6 +54,21 @@ func (p pkgInfo) internalImports() []string {
 	return out
 }
 
+// isExternalImport reports whether imp belongs to a third-party module.
+// Standard-library paths have no dot in their first element (context,
+// encoding/json, net/http); module paths do (github.com/..., gopkg.in/...).
+// Project imports are not external even though the module path has a dot.
+func isExternalImport(imp string) bool {
+	if imp == module || strings.HasPrefix(imp, module+"/") {
+		return false
+	}
+	first := imp
+	if i := strings.Index(first, "/"); i >= 0 {
+		first = first[:i]
+	}
+	return strings.Contains(first, ".")
+}
+
 // probeAllowedImports is the whitelist rule 3 enforces: the contracts, the
 // registry, and the shared eBPF support library. Anything else a probe
 // needs belongs behind one of those facades.
@@ -111,6 +126,47 @@ func TestDomainHasNoInternalDependencies(t *testing.T) {
 		return
 	}
 	t.Fatal("internal/domain package not found")
+}
+
+// Rule 1b: domain is the shared contract layer, so it must stay portable.
+// A third-party dependency there would pull an implementation library into
+// every layer (including mocks and the CLI) just to speak the contracts.
+func TestDomainUsesOnlyStandardLibrary(t *testing.T) {
+	for _, p := range listPackages(t) {
+		if p.ImportPath != module+"/internal/domain" {
+			continue
+		}
+		for _, imp := range p.Imports {
+			if isExternalImport(imp) {
+				t.Errorf("internal/domain imports third-party package %q — contracts must depend on the standard library only",
+					imp)
+			}
+		}
+		return
+	}
+	t.Fatal("internal/domain package not found")
+}
+
+// The helper itself is part of the guard: verify it separates stdlib paths
+// from module paths before trusting the rule above.
+func TestIsExternalImport(t *testing.T) {
+	tests := []struct {
+		imp      string
+		external bool
+	}{
+		{"context", false},
+		{"encoding/json", false},
+		{"net/http", false},
+		{"github.com/cilium/ebpf", true},
+		{"gopkg.in/yaml.v3", true},
+		{module + "/internal/domain", false},
+		{module, false},
+	}
+	for _, tc := range tests {
+		if got := isExternalImport(tc.imp); got != tc.external {
+			t.Errorf("isExternalImport(%q) = %v, want %v", tc.imp, got, tc.external)
+		}
+	}
 }
 
 // Rule 2: probes are siblings, never dependents. A probe that imports another

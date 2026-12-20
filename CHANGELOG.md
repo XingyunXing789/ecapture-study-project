@@ -3,6 +3,25 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.6
+
+### Added
+- `archtest`: the domain layer is now guarded against third-party imports, not
+  just project-internal ones. `TestDomainUsesOnlyStandardLibrary` fails CI if
+  `internal/domain` starts depending on an implementation library, keeping the
+  contract layer portable for mocks, the CLI, and future probes.
+- `TestIsExternalImport` checks the classifier used by that rule, so a mistake
+  in stdlib-vs-module detection cannot silently disable the guard.
+- `docs/ARCHITECTURE.md`: documents the stdlib-only domain rule in both the
+  module map rationale and the executable-rules list.
+
+### Verified
+- Mutation-tested the new rule: a temporary blank import of `github.com/cilium/ebpf`
+  in `internal/domain` made the test fail with the offending import; reverting
+  restored a green build.
+- Windows: build, vet, all tests, golangci-lint (0 issues); cross-build
+  `GOOS=linux go build ./...`.
+
 ## 0.14.5
 
 ### Fixed

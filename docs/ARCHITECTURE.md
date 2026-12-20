@@ -44,8 +44,10 @@ Two ideas keep this table small:
 
 1. **`domain` is the bottom layer.** It defines the four interfaces everyone
    else speaks (`Event`, `Probe`, `Configuration`, `StreamChunk`) and imports
-   no project package. Because every layer depends only on contracts,
-   replacing a probe or an encoder never touches its neighbors.
+   no project package. It also stays standard-library-only: a third-party
+   dependency in the contracts would pull an implementation library into
+   every layer, including mocks and the CLI. Because every layer depends only
+   on contracts, replacing a probe or an encoder never touches its neighbors.
 2. **Probes self-register.** Each probe package has a `register.go` whose
    `init()` calls `factory.RegisterProbe("bash", NewProbe)`. The factory
    learns about new modules at import time, so *adding a probe is a new
@@ -124,6 +126,7 @@ not only on Linux CI.
 The checks:
 
 1. `internal/domain` imports no project package (bottom layer).
+1b. `internal/domain` imports no third-party package either (stdlib only).
 2. Probe packages never import each other (siblings, not dependents).
 3. Probes import only `domain`, `factory`, and `ebpfutil` (the shared eBPF
    support library).
