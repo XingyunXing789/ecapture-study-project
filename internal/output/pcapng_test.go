@@ -59,6 +59,39 @@ func TestPcapngHeaderWrittenOnce(t *testing.T) {
 	}
 }
 
+// The IDB declares no if_tsresol option, so the default resolution is
+// 10^-6: an EPB timestamp is one 64-bit microsecond count split into
+// high and low 32-bit words, not a seconds/microseconds pair.
+func TestPcapngTimestampUsesMicroseconds(t *testing.T) {
+	at := time.Date(2026, 12, 21, 11, 0, 0, 123456000, time.UTC)
+	enc := &PcapngEncoder{}
+	out, err := enc.Encode(&tlsStub{dir: "out", payload: "GET", at: at})
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	epb := out[48:]
+	high := binary.LittleEndian.Uint32(epb[12:16])
+	low := binary.LittleEndian.Uint32(epb[16:20])
+	got := uint64(high)<<32 | uint64(low)
+	want := uint64(at.UnixMicro())
+	if got != want {
+		t.Fatalf("timestamp = %d microseconds, want %d", got, want)
+	}
+
+	// A pre-epoch event must not wrap into a far-future timestamp.
+	preEpoch := &PcapngEncoder{}
+	out, err = preEpoch.Encode(&tlsStub{dir: "out", payload: "GET", at: time.Unix(-1, 500000000)})
+	if err != nil {
+		t.Fatalf("encode pre-epoch: %v", err)
+	}
+	epb = out[48:]
+	got = uint64(binary.LittleEndian.Uint32(epb[12:16]))<<32 |
+		uint64(binary.LittleEndian.Uint32(epb[16:20]))
+	if got != 0 {
+		t.Fatalf("pre-epoch timestamp = %d microseconds, want 0", got)
+	}
+}
+
 func TestPcapngPacketCarriesPayload(t *testing.T) {
 	enc := &PcapngEncoder{}
 	payload := "hello-plaintext"

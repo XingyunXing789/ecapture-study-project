@@ -80,6 +80,7 @@ func sectionHeaderBlock() []byte {
 }
 
 // interfaceDescriptionBlock declares one interface: DLT_RAW, unlimited snaplen.
+// It carries no if_tsresol option, so pcapng's default 10^-6 resolution applies.
 func interfaceDescriptionBlock() []byte {
 	b := make([]byte, 20)
 	binary.LittleEndian.PutUint32(b[0:4], blockTypeIDB)
@@ -92,16 +93,24 @@ func interfaceDescriptionBlock() []byte {
 }
 
 // enhancedPacketBlock wraps one frame with a microsecond timestamp.
+// The EPB fields are the high and low halves of one 64-bit count of time
+// units since the epoch, not a seconds/microseconds pair as in classic pcap.
 func enhancedPacketBlock(ts time.Time, pkt []byte) []byte {
 	pad := (4 - len(pkt)%4) % 4
 	total := 32 + len(pkt) + pad
 	b := make([]byte, total)
 
+	micros := ts.UnixMicro()
+	if micros < 0 {
+		micros = 0 // pcapng timestamps are unsigned; clamp pre-epoch events.
+	}
+	stamp := uint64(micros)
+
 	binary.LittleEndian.PutUint32(b[0:4], blockTypeEPB)
 	binary.LittleEndian.PutUint32(b[4:8], uint32(total))
 	binary.LittleEndian.PutUint32(b[8:12], 0) // interface id
-	binary.LittleEndian.PutUint32(b[12:16], uint32(ts.Unix()))
-	binary.LittleEndian.PutUint32(b[16:20], uint32(ts.Nanosecond()/1000))
+	binary.LittleEndian.PutUint32(b[12:16], uint32(stamp>>32))
+	binary.LittleEndian.PutUint32(b[16:20], uint32(stamp))
 	binary.LittleEndian.PutUint32(b[20:24], uint32(len(pkt)))
 	binary.LittleEndian.PutUint32(b[24:28], uint32(len(pkt)))
 	copy(b[28:], pkt)

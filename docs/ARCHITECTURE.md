@@ -77,6 +77,13 @@ On Windows (or `--dry-run`), the same pipeline runs with a mock generator in
 place of the kernel box — same `Probe` interface, same dispatcher, same
 encoders. That is what makes the framework testable without root or Linux.
 
+The pcapng encoder has one format-specific contract worth remembering: the
+interface block declares no `if_tsresol`, so the default resolution is
+10^-6. An enhanced packet block therefore stores one 64-bit microsecond count
+since the epoch, split into high and low words — not the seconds/microseconds
+pair used by classic pcap. Confusing the two layouts makes Wireshark show
+packets near 1970; `internal/output/pcapng_test.go` asserts the exact split.
+
 ## Lifecycle of one run
 
 ```mermaid

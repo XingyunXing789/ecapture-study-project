@@ -3,6 +3,24 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.7
+
+### Fixed
+- `internal/output.PcapngEncoder` stored Enhanced Packet Block timestamps as
+  `seconds << 32 | microseconds`, but pcapng's default resolution (no
+  `if_tsresol` option) is microseconds: the two words are the high and low
+  halves of one 64-bit count since the epoch. Wireshark therefore displayed
+  packets near 1970. Timestamps now use `time.Time.UnixMicro` split into
+  high/low words, with pre-epoch values clamped to zero because the format
+  field is unsigned.
+
+### Verified
+- New `TestPcapngTimestampUsesMicroseconds` parses the EPB words and checks
+  the exact microsecond count; it failed before the fix and passes after it.
+- `docs/ARCHITECTURE.md` documents the pcapng timestamp contract.
+- Windows: build, vet, all tests, golangci-lint (0 issues); cross-build
+  `GOOS=linux go build ./...`.
+
 ## 0.14.6
 
 ### Added
