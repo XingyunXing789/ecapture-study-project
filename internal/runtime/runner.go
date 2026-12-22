@@ -71,16 +71,19 @@ func (r *Runner) Run(ctx context.Context) error {
 	if err := probe.Initialize(runCtx, r.Cfg); err != nil {
 		return err
 	}
+	// Initialize may already acquire resources (loaded objects, opened maps).
+	// Register Close before Start so every later exit releases them, even
+	// when Start fails. Defers run last-in-first-out, so the Stop defer
+	// registered below still executes before Close.
+	defer func() { _ = probe.Close() }()
+
 	if err := probe.Start(runCtx); err != nil {
 		return err
 	}
 	// A started probe owns resources (attached programs, ringbuf readers).
 	// Release them on every exit path, including a dispatcher error, so a
 	// failed run cannot leave eBPF programs or readers behind.
-	defer func() {
-		_ = probe.Stop(context.Background())
-		_ = probe.Close()
-	}()
+	defer func() { _ = probe.Stop(context.Background()) }()
 	fmt.Fprintf(r.Log, "[*] probe %q started\n[*] press Ctrl+C to stop\n", probe.Name())
 
 	if err := dispatcher.Run(runCtx, events.Limit(runCtx, probe.Events(), r.Cfg.MaxEvents)); err != nil {

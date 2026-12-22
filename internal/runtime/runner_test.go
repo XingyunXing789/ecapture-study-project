@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"sync/atomic"
 	"testing"
@@ -162,5 +163,74 @@ func TestRunnerCancelsRunContextOnReturn(t *testing.T) {
 		}
 	default:
 		t.Fatal("probe was never initialized")
+	}
+}
+
+// startFailProbeType is registered by this test file so the runner can be
+// driven with a probe whose Start fails after Initialize succeeded.
+const startFailProbeType factory.ProbeType = "runtime-start-fail-test"
+
+var (
+	startFailStopped atomic.Bool
+	startFailClosed  atomic.Bool
+)
+
+func init() {
+	ctor := func() (domain.Probe, error) {
+		return &startFailProbe{
+			stopped: &startFailStopped,
+			closed:  &startFailClosed,
+		}, nil
+	}
+	if err := factory.RegisterProbe(startFailProbeType, ctor); err != nil {
+		panic(err)
+	}
+}
+
+type startFailProbe struct {
+	stopped *atomic.Bool
+	closed  *atomic.Bool
+}
+
+func (p *startFailProbe) Name() string { return "start-fail-test" }
+func (p *startFailProbe) Initialize(context.Context, domain.Configuration) error {
+	return nil
+}
+func (p *startFailProbe) Start(context.Context) error {
+	return fmt.Errorf("start-fail-test: simulated Start failure")
+}
+func (p *startFailProbe) Events() <-chan domain.Event {
+	ch := make(chan domain.Event)
+	close(ch)
+	return ch
+}
+func (p *startFailProbe) Stop(context.Context) error {
+	p.stopped.Store(true)
+	return nil
+}
+func (p *startFailProbe) Close() error {
+	p.closed.Store(true)
+	return nil
+}
+func (p *startFailProbe) IsRunning() bool { return false }
+
+// Initialize may acquire resources before Start is called. If Start fails,
+// the runner must still call Close so those resources are released. Stop is
+// only meaningful after a successful Start and must not be called here.
+func TestRunnerClosesProbeWhenStartFails(t *testing.T) {
+	startFailStopped.Store(false)
+	startFailClosed.Store(false)
+
+	cfg := &config.CommonConfig{OutputFormat: "text"}
+	r := &Runner{Cfg: cfg, Type: startFailProbeType, Log: io.Discard}
+
+	if err := r.Run(context.Background()); err == nil {
+		t.Fatal("expected the simulated Start failure")
+	}
+	if !startFailClosed.Load() {
+		t.Error("probe.Close was not called after a failed Start")
+	}
+	if startFailStopped.Load() {
+		t.Error("probe.Stop was called even though Start never succeeded")
 	}
 }

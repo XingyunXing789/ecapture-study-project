@@ -116,6 +116,13 @@ config) and `Start` (begin capture). A probe that cannot initialize must never
 half-start; a probe that started must always be stopped from `Runner.Run`,
 which owns the whole lifecycle so nothing leaks.
 
+The cleanup contract is symmetric with those two phases: `Close` is guaranteed
+after a successful `Initialize`, even if `Start` fails, because `Initialize`
+may already have loaded eBPF objects or opened maps. `Stop` is only called
+after `Start` succeeds, and deferred calls guarantee `Stop` runs before
+`Close`. `internal/runtime/runner_test.go` asserts both the dispatcher-error
+path and the failed-`Start` path.
+
 The same ownership rule applies to `--max-events`: `events.Limit` forwards
 events from its own goroutine, so `Runner.Run` derives a cancelable context and
 cancels it on every return. A dispatcher error or early stop cannot leave a

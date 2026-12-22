@@ -3,6 +3,24 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.8
+
+### Fixed
+- `internal/runtime.Runner` only registered probe cleanup after `Start`
+  succeeded. A probe that initialized successfully but failed to start left
+  whatever `Initialize` acquired (loaded eBPF objects, opened maps) unreleased.
+  `Close` is now deferred immediately after a successful `Initialize`, so it
+  runs on every later exit; `Stop` remains deferred only after a successful
+  `Start` and runs before `Close` via LIFO defer order.
+
+### Verified
+- New `TestRunnerClosesProbeWhenStartFails` uses a probe whose `Start` fails;
+  it failed before the fix (`probe.Close was not called`) and passes after it.
+  The existing dispatcher-error test still confirms `Stop` then `Close`.
+- `docs/ARCHITECTURE.md` documents the phase-to-cleanup contract.
+- Windows: build, vet, all tests, golangci-lint (0 issues); cross-build
+  `GOOS=linux go build ./...`.
+
 ## 0.14.7
 
 ### Fixed
