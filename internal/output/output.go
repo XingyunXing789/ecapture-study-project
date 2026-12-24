@@ -145,9 +145,12 @@ func (s *StdoutWriter) Write(p []byte) error {
 
 func (s *StdoutWriter) Close() error { return nil }
 
-// FileWriter appends encoded events to a file.
+// FileWriter appends encoded events to a file. Close is idempotent: both the
+// dispatcher and the runner may close it (the runner defers cleanup on error
+// exits), and a second close must not report a spurious error.
 type FileWriter struct {
-	f *os.File
+	f      *os.File
+	closed bool
 }
 
 func NewFileWriter(path string) (*FileWriter, error) {
@@ -163,7 +166,13 @@ func (w *FileWriter) Write(p []byte) error {
 	return err
 }
 
-func (w *FileWriter) Close() error { return w.f.Close() }
+func (w *FileWriter) Close() error {
+	if w.closed {
+		return nil
+	}
+	w.closed = true
+	return w.f.Close()
+}
 
 // NewEncoder returns the encoder for the requested format.
 func NewEncoder(format string) (Encoder, error) {

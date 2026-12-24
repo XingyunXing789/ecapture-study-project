@@ -1,6 +1,8 @@
 package output
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -95,3 +97,29 @@ func (e *quotedEvent) Time() time.Time        { return time.Unix(0, 0) }
 func (e *quotedEvent) Source() string         { return "s" }
 func (e *quotedEvent) String() string         { return "s" }
 func (e *quotedEvent) Fields() map[string]any { return map[string]any{"note": "a,b"} }
+
+// Both the dispatcher and the runner may close a FileWriter (the runner
+// guarantees cleanup on early error exits), so Close must be idempotent.
+func TestFileWriterCloseIsIdempotent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "events.log")
+	w, err := NewFileWriter(path)
+	if err != nil {
+		t.Fatalf("new file writer: %v", err)
+	}
+	if err := w.Write([]byte("line\n")); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatalf("first close: %v", err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatalf("second close: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read back: %v", err)
+	}
+	if string(data) != "line\n" {
+		t.Fatalf("unexpected file content: %q", string(data))
+	}
+}

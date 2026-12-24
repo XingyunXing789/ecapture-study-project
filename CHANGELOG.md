@@ -3,6 +3,25 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.9
+
+### Fixed
+- `internal/runtime.Runner.Run` opened `--output-file` before validating the
+  configuration and never closed that writer on early error paths (for example
+  an invalid `--comm`/`--filter` or a failed `Start`). Config validation now
+  runs before any resource is created, and the file writer is deferred right
+  after it is opened, so a failed run neither leaves an empty file behind nor
+  leaks the file handle. `output.FileWriter.Close` is now idempotent because
+  both the dispatcher and the runner may close the same writer.
+
+### Verified
+- New `TestRunnerValidatesConfigBeforeCreatingResources`,
+  `TestRunnerClosesOutputFileWhenStartFails`, and
+  `TestFileWriterCloseIsIdempotent` all failed before the fix and pass after it.
+- `docs/ARCHITECTURE.md` documents the resource-ownership contract.
+- Windows: build, vet, all tests, golangci-lint (0 issues); cross-build
+  `GOOS=linux go build ./...`.
+
 ## 0.14.8
 
 ### Fixed

@@ -120,8 +120,13 @@ The cleanup contract is symmetric with those two phases: `Close` is guaranteed
 after a successful `Initialize`, even if `Start` fails, because `Initialize`
 may already have loaded eBPF objects or opened maps. `Stop` is only called
 after `Start` succeeds, and deferred calls guarantee `Stop` runs before
-`Close`. `internal/runtime/runner_test.go` asserts both the dispatcher-error
-path and the failed-`Start` path.
+`Close`. The same ownership applies to `--output-file`: validation runs before
+any resource is created, and the file writer is deferred immediately after it
+is opened, so a failed start or dispatcher error cannot leak the handle or
+leave an empty file behind. `output.FileWriter.Close` is idempotent because
+both the dispatcher and the runner may close it.
+`internal/runtime/runner_test.go` asserts the dispatcher-error path, the
+failed-`Start` path, and early validation.
 
 The same ownership rule applies to `--max-events`: `events.Limit` forwards
 events from its own goroutine, so `Runner.Run` derives a cancelable context and

@@ -33,6 +33,12 @@ func (r *Runner) Run(ctx context.Context) error {
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
+	// Validate before creating any resource: a bad --comm or --filter must
+	// fail fast without constructing a probe or touching --output-file.
+	if err := r.Cfg.Validate(); err != nil {
+		return err
+	}
+
 	probe, err := factory.CreateProbe(r.Type)
 	if err != nil {
 		return err
@@ -49,17 +55,16 @@ func (r *Runner) Run(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		// The dispatcher closes its writers on normal exit, but an error
+		// before or during dispatcher.Run would leak this file handle.
+		// FileWriter.Close is idempotent, so the two closes are safe.
+		defer func() { _ = fw.Close() }()
 		writers = append(writers, fw)
 	}
 	writers = append(writers, output.NewStdoutWriter())
 
 	dispatcher, err := events.NewDispatcher(enc, writers...)
 	if err != nil {
-		return err
-	}
-	// Probes validate on Initialize; validate here too so the matcher is
-	// ready before the first event can arrive.
-	if err := r.Cfg.Validate(); err != nil {
 		return err
 	}
 	if re := r.Cfg.GetFilter(); re != nil {

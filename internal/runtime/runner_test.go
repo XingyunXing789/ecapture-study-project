@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -232,5 +234,43 @@ func TestRunnerClosesProbeWhenStartFails(t *testing.T) {
 	}
 	if startFailStopped.Load() {
 		t.Error("probe.Stop was called even though Start never succeeded")
+	}
+}
+
+// Invalid configuration must be rejected before any resource is created:
+// a bad --comm or --filter must not leave an empty --output-file on disk.
+func TestRunnerValidatesConfigBeforeCreatingResources(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "events.log")
+	cfg := &config.CommonConfig{
+		OutputFormat: "text",
+		OutputFile:   out,
+		Comm:         "longer-than-task-comm-len",
+	}
+	r := &Runner{Cfg: cfg, Type: factory.ProbeTypeBash, Log: io.Discard}
+
+	if err := r.Run(context.Background()); err == nil {
+		t.Fatal("expected a validation error for an overly long --comm")
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatalf("invalid config created output file %s (stat err = %v)", out, err)
+	}
+}
+
+// The runner opens --output-file before Start; if Start fails, that file
+// handle must still be released. On Windows an open handle also prevents
+// removing the temporary file, so os.Remove detects the leak directly.
+func TestRunnerClosesOutputFileWhenStartFails(t *testing.T) {
+	startFailStopped.Store(false)
+	startFailClosed.Store(false)
+
+	out := filepath.Join(t.TempDir(), "events.log")
+	cfg := &config.CommonConfig{OutputFormat: "text", OutputFile: out}
+	r := &Runner{Cfg: cfg, Type: startFailProbeType, Log: io.Discard}
+
+	if err := r.Run(context.Background()); err == nil {
+		t.Fatal("expected the simulated Start failure")
+	}
+	if err := os.Remove(out); err != nil {
+		t.Fatalf("output file handle was not released after Start failed: %v", err)
 	}
 }
