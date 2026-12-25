@@ -2,6 +2,7 @@ package redis
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -37,23 +38,55 @@ func (e *Event) Fields() map[string]any {
 
 // DecodeRESP turns a RESP array of bulk strings into a readable command line,
 // e.g. "*3\r\n$3\r\nset\r\n$1\r\nk\r\n$1\r\nv\r\n" -> "set k v".
-// Unknown framing is returned expanded so nothing is lost.
+// Bulk strings are length-prefixed, so parsing walks the declared byte counts
+// instead of splitting on CRLF: a captured value may itself contain CRLF or
+// RESP-looking bytes, and an empty bulk string ($0) is a valid argument.
+// Truncated frames (common when a captured read is cut short) keep the
+// complete elements parsed so far; malformed framing is returned expanded so
+// nothing is lost.
 func DecodeRESP(s string) string {
 	if !strings.HasPrefix(s, "*") {
 		return printable(s)
 	}
-	lines := strings.Split(s, "\r\n")
-	if len(lines) < 2 {
+	header := strings.Index(s, "\r\n")
+	if header < 0 {
 		return printable(s)
 	}
-	var parts []string
-	// lines[0] = "*N", then pairs of "$len", value.
-	for i := 2; i < len(lines); i += 2 {
-		v := lines[i]
-		if v == "" {
+	count, err := strconv.Atoi(s[1:header])
+	if err != nil || count <= 0 {
+		return printable(s)
+	}
+
+	rest := s[header+2:]
+	parts := make([]string, 0, count)
+	for len(parts) < count && len(rest) > 0 {
+		if rest[0] != '$' {
+			return printable(s)
+		}
+		nl := strings.Index(rest, "\r\n")
+		if nl < 0 {
+			break // truncated bulk header
+		}
+		n, err := strconv.Atoi(rest[1:nl])
+		if err != nil || n < 0 {
+			return printable(s)
+		}
+		rest = rest[nl+2:]
+		if len(rest) < n {
+			parts = append(parts, rest) // truncated value
 			break
 		}
-		parts = append(parts, v)
+		parts = append(parts, rest[:n])
+		rest = rest[n:]
+		switch {
+		case strings.HasPrefix(rest, "\r\n"):
+			rest = rest[2:]
+		case rest == "" || rest == "\r":
+			// Frame ends mid-separator after a complete value.
+			rest = ""
+		default:
+			return printable(s)
+		}
 	}
 	if len(parts) == 0 {
 		return printable(s)

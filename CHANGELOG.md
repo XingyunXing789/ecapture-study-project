@@ -3,6 +3,24 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.10
+
+### Fixed
+- `redis.DecodeRESP` split captured RESP frames on CRLF instead of honoring
+  each bulk string's `$<len>` prefix. Values containing CRLF or RESP-looking
+  bytes, and empty `$0` arguments, corrupted the decoded command, and
+  malformed frames could yield a partial render. The decoder now walks
+  length-prefixed bulk strings, keeps the complete elements of truncated
+  captures, and falls back to printable raw text when framing is malformed.
+  Redis mock fixtures with wrong bulk lengths were corrected.
+
+### Verified
+- Extended `TestDecodeRESP` with CRLF-bearing values, RESP-looking values,
+  empty bulk strings, truncated arrays, and non-bulk framing; the new cases
+  failed before the fix and pass after it.
+- Windows: build, vet, all tests, golangci-lint (0 issues); cross-build
+  `GOOS=linux go build ./...`.
+
 ## 0.14.9
 
 ### Fixed

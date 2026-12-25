@@ -49,7 +49,7 @@ func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 			"*3\r\n$3\r\nset\r\n$4\r\nname\r\n$5\r\nredis\r\n",
 			"*2\r\n$3\r\nget\r\n$4\r\nname\r\n",
 			"*2\r\n$4\r\nping\r\n$1\r\np\r\n",
-			"*4\r\n$4\r\nlpush\r\n$4\r\njobs\r\n$5\r\nbuild\r\n$4\r\ntest\r\n",
+			"*4\r\n$5\r\nlpush\r\n$4\r\njobs\r\n$5\r\nbuild\r\n$4\r\ntest\r\n",
 		}
 		tick := time.NewTicker(350 * time.Millisecond)
 		defer tick.Stop()
