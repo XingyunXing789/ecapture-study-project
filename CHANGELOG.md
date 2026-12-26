@@ -3,6 +3,25 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.11
+
+### Fixed
+- All five dry-run mock generators (`bash`, `zsh`, `tls`, `mysql`, `redis`)
+  used unconditional sends to `Events()` and a plain `bool` for `running`.
+  When a dispatcher error or `--max-events` stopped reading while the channel
+  was full, the producer goroutine stayed blocked forever and `IsRunning()`
+  remained true; concurrent reads of `running` were also a data race. Sends now
+  select on the probe context, `running` is an `atomic.Bool`, and the derived
+  context is cancelled when the generator exits.
+
+### Verified
+- Added `TestMockProducerStopsOnCancelWithFullChannel`, which failed before the
+  fix (generator stuck on a blocked send) and passes after it.
+- Documented the producer-side channel ownership contract in
+  `docs/ARCHITECTURE.md`.
+- Windows: build, vet, all tests, golangci-lint (0 issues); cross-build
+  `GOOS=linux go build ./...`.
+
 ## 0.14.10
 
 ### Fixed

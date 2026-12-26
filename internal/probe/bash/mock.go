@@ -3,6 +3,7 @@ package bash
 import (
 	"context"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
@@ -14,8 +15,9 @@ import (
 type mockImpl struct {
 	pid     uint64
 	comm    string
-	running bool
+	running atomic.Bool
 	cancel  context.CancelFunc
+	tick    time.Duration // optional override for tests
 }
 
 // Configure stores the --pid/--comm filter values.
@@ -40,15 +42,18 @@ func (m *mockImpl) matches(pid uint32, comm string) bool {
 func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 	runCtx, cancel := context.WithCancel(ctx)
 	m.cancel = cancel
-	m.running = true
-	go m.loop(runCtx, ch)
+	m.running.Store(true)
+	go func() {
+		defer cancel()
+		m.loop(runCtx, ch)
+	}()
 	return nil
 }
 
 func (m *mockImpl) loop(ctx context.Context, ch chan<- domain.Event) {
-	defer func() { m.running = false }()
-	// Close the channel when the sample is exhausted so the dispatcher and
-	// CLI terminate instead of waiting forever.
+	defer m.running.Store(false)
+	// Close the channel when the sample is exhausted or ctx is cancelled so
+	// the dispatcher and CLI terminate instead of waiting forever.
 	defer close(ch)
 	sample := []string{
 		"whoami",
@@ -57,7 +62,11 @@ func (m *mockImpl) loop(ctx context.Context, ch chan<- domain.Event) {
 		"git commit -m \"phase2: framework core\"",
 		"echo captured-by-mock-probe",
 	}
-	tick := time.NewTicker(300 * time.Millisecond)
+	interval := m.tick
+	if interval <= 0 {
+		interval = 300 * time.Millisecond
+	}
+	tick := time.NewTicker(interval)
 	defer tick.Stop()
 	for _, cmd := range sample {
 		select {
@@ -71,11 +80,16 @@ func (m *mockImpl) loop(ctx context.Context, ch chan<- domain.Event) {
 			if !m.matches(pid, comm) {
 				continue
 			}
-			ch <- &Event{
+			ev := &Event{
 				at:      time.Now(),
 				pid:     pid,
 				comm:    comm,
 				command: cmd,
+			}
+			select {
+			case ch <- ev:
+			case <-ctx.Done():
+				return
 			}
 		}
 	}
@@ -90,4 +104,4 @@ func (m *mockImpl) Stop(ctx context.Context) error {
 
 func (m *mockImpl) Close() error { return nil }
 
-func (m *mockImpl) IsRunning() bool { return m.running }
+func (m *mockImpl) IsRunning() bool { return m.running.Load() }

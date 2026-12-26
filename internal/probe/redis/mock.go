@@ -3,6 +3,7 @@ package redis
 import (
 	"context"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
@@ -10,10 +11,11 @@ import (
 
 // mockImpl emits synthetic RESP commands (any platform).
 type mockImpl struct {
-	running bool
+	running atomic.Bool
 	cancel  context.CancelFunc
 	pid     uint64
 	comm    string
+	tick    time.Duration // optional override for tests
 }
 
 // Configure mirrors the --pid/--comm filter for mock runs.
@@ -30,9 +32,11 @@ func (m *mockImpl) Configure(cfg domain.Configuration) {
 func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 	runCtx, cancel := context.WithCancel(ctx)
 	m.cancel = cancel
-	m.running = true
+	m.running.Store(true)
 	go func() {
-		defer func() { m.running = false }()
+		defer cancel()
+		defer m.running.Store(false)
+		// Close the channel when the sample is exhausted or ctx is cancelled.
 		defer close(ch)
 
 		const mockPid = 31337
@@ -51,14 +55,22 @@ func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 			"*2\r\n$4\r\nping\r\n$1\r\np\r\n",
 			"*4\r\n$5\r\nlpush\r\n$4\r\njobs\r\n$5\r\nbuild\r\n$4\r\ntest\r\n",
 		}
-		tick := time.NewTicker(350 * time.Millisecond)
+		interval := m.tick
+		if interval <= 0 {
+			interval = 350 * time.Millisecond
+		}
+		tick := time.NewTicker(interval)
 		defer tick.Stop()
 		for _, s := range sample {
 			select {
 			case <-runCtx.Done():
 				return
 			case <-tick.C:
-				ch <- &Event{at: time.Now(), pid: mockPid, payload: s}
+				select {
+				case ch <- &Event{at: time.Now(), pid: mockPid, payload: s}:
+				case <-runCtx.Done():
+					return
+				}
 			}
 		}
 	}()
@@ -73,4 +85,4 @@ func (m *mockImpl) Stop(ctx context.Context) error {
 }
 
 func (m *mockImpl) Close() error    { return nil }
-func (m *mockImpl) IsRunning() bool { return m.running }
+func (m *mockImpl) IsRunning() bool { return m.running.Load() }

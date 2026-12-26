@@ -3,6 +3,7 @@ package mysql
 import (
 	"context"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
@@ -10,10 +11,11 @@ import (
 
 // mockImpl emits synthetic MySQL packets (any platform).
 type mockImpl struct {
-	running bool
+	running atomic.Bool
 	cancel  context.CancelFunc
 	pid     uint64
 	comm    string
+	tick    time.Duration // optional override for tests
 }
 
 // Configure mirrors the --pid/--comm filter for mock runs.
@@ -37,9 +39,11 @@ func packet(cmd byte, body string) []byte {
 func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 	runCtx, cancel := context.WithCancel(ctx)
 	m.cancel = cancel
-	m.running = true
+	m.running.Store(true)
 	go func() {
-		defer func() { m.running = false }()
+		defer cancel()
+		defer m.running.Store(false)
+		// Close the channel when the sample is exhausted or ctx is cancelled.
 		defer close(ch)
 
 		const mockPid = 27182
@@ -57,14 +61,22 @@ func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 			packet(comQuery, "UPDATE users SET name = 'demo' WHERE id = 42"),
 			packet(comPing, ""),
 		}
-		tick := time.NewTicker(400 * time.Millisecond)
+		interval := m.tick
+		if interval <= 0 {
+			interval = 400 * time.Millisecond
+		}
+		tick := time.NewTicker(interval)
 		defer tick.Stop()
 		for _, p := range sample {
 			select {
 			case <-runCtx.Done():
 				return
 			case <-tick.C:
-				ch <- &Event{at: time.Now(), pid: mockPid, payload: p}
+				select {
+				case ch <- &Event{at: time.Now(), pid: mockPid, payload: p}:
+				case <-runCtx.Done():
+					return
+				}
 			}
 		}
 	}()
@@ -79,4 +91,4 @@ func (m *mockImpl) Stop(ctx context.Context) error {
 }
 
 func (m *mockImpl) Close() error    { return nil }
-func (m *mockImpl) IsRunning() bool { return m.running }
+func (m *mockImpl) IsRunning() bool { return m.running.Load() }
