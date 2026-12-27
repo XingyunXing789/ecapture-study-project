@@ -3,6 +3,24 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.12
+
+### Fixed
+- `internal/output/pcapng.go` left the TCP checksum field of every synthesized
+  IPv4/TCP frame at zero. Wireshark marks such frames as invalid, which can
+  prevent TCP stream reassembly of the captured plaintext. The encoder now
+  computes the RFC 793 TCP checksum over the IPv4 pseudo-header and the TCP
+  segment, reusing the RFC 1071 one's-complement sum helper shared with the
+  IPv4 header checksum.
+
+### Verified
+- Added `TestPcapngTCPChecksumIsValid` for both directions, asserting the
+  checksum verification property for the IPv4 header and the TCP
+  pseudo-header; it failed before the fix and passes after it.
+- Documented the pcapng frame checksum contract in `docs/ARCHITECTURE.md`.
+- Windows: build, vet, all tests, golangci-lint (0 issues); cross-build
+  `GOOS=linux go build ./...`.
+
 ## 0.14.11
 
 ### Fixed

@@ -135,7 +135,7 @@ func ipv4TCPFrame(payload []byte, outbound bool, seq uint32) []byte {
 	b[9] = 6                                   // protocol TCP
 	copy(b[12:16], []byte{127, 0, 0, 1})       // source
 	copy(b[16:20], []byte{127, 0, 0, 1})       // destination
-	binary.BigEndian.PutUint16(b[10:12], ipChecksum(b[0:20]))
+	binary.BigEndian.PutUint16(b[10:12], onesComplementChecksum(b[0:20]))
 
 	// TCP header.
 	t := b[20:]
@@ -152,11 +152,21 @@ func ipv4TCPFrame(payload []byte, outbound bool, seq uint32) []byte {
 	binary.BigEndian.PutUint16(t[14:16], 65535) // window
 
 	copy(t[20:], payload)
+	// RFC 793 requires a TCP checksum over the IPv4 pseudo-header and the
+	// entire TCP segment. Leaving it zero makes Wireshark mark the frame
+	// invalid and can prevent TCP stream reassembly of the captured plaintext.
+	pseudo := make([]byte, 12+len(t))
+	copy(pseudo[0:8], b[12:20]) // IPv4 source and destination addresses
+	pseudo[9] = 6               // protocol: TCP
+	binary.BigEndian.PutUint16(pseudo[10:12], uint16(len(t)))
+	copy(pseudo[12:], t)
+	binary.BigEndian.PutUint16(t[16:18], onesComplementChecksum(pseudo))
 	return b
 }
 
-// ipChecksum implements the RFC 1071 one's-complement sum.
-func ipChecksum(hdr []byte) uint16 {
+// onesComplementChecksum implements the RFC 1071 one's-complement sum used by
+// both the IPv4 header checksum and the TCP pseudo-header checksum.
+func onesComplementChecksum(hdr []byte) uint16 {
 	var sum uint32
 	for i := 0; i+1 < len(hdr); i += 2 {
 		sum += uint32(binary.BigEndian.Uint16(hdr[i : i+2]))

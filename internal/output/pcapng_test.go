@@ -151,3 +151,54 @@ func TestPcapngFallsBackToTextForNonStreamEvents(t *testing.T) {
 		t.Fatal("fallback text missing from pcapng output")
 	}
 }
+
+// verifyChecksum is the RFC 1071 verification property: summing all 16-bit
+// words of a segment whose checksum field is correct yields 0xffff.
+func verifyChecksum(words []byte) uint16 {
+	var sum uint32
+	for i := 0; i+1 < len(words); i += 2 {
+		sum += uint32(binary.BigEndian.Uint16(words[i : i+2]))
+	}
+	if len(words)%2 == 1 {
+		sum += uint32(words[len(words)-1]) << 8
+	}
+	for sum>>16 != 0 {
+		sum = (sum & 0xffff) + (sum >> 16)
+	}
+	return uint16(sum)
+}
+
+// A TCP segment with checksum 0 is rejected by Wireshark's TCP analysis, so
+// follow-stream cannot reassemble the captured plaintext. The IPv4/TCP frames
+// must carry a valid RFC 1071 checksum over the pseudo-header and segment.
+func TestPcapngTCPChecksumIsValid(t *testing.T) {
+	for _, dir := range []string{"out", "in"} {
+		t.Run(dir, func(t *testing.T) {
+			enc := &PcapngEncoder{}
+			payload := "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n"
+			out, err := enc.Encode(&tlsStub{dir: dir, payload: payload, at: time.Unix(0, 0)})
+			if err != nil {
+				t.Fatalf("encode: %v", err)
+			}
+			epb := out[48:]
+			caplen := binary.LittleEndian.Uint32(epb[20:24])
+			pkt := epb[28 : 28+caplen]
+
+			if got := verifyChecksum(pkt[0:20]); got != 0xffff {
+				t.Fatalf("IPv4 header checksum = %#x, want 0xffff", got)
+			}
+			if got := binary.BigEndian.Uint16(pkt[36:38]); got == 0 {
+				t.Fatal("TCP checksum is zero; Wireshark will reject the frame")
+			}
+
+			segments := make([]byte, 12+len(pkt[20:]))
+			copy(segments[0:8], pkt[12:20]) // IPv4 source and destination
+			segments[9] = 6                 // TCP protocol
+			binary.BigEndian.PutUint16(segments[10:12], uint16(len(pkt[20:])))
+			copy(segments[12:], pkt[20:])
+			if got := verifyChecksum(segments); got != 0xffff {
+				t.Fatalf("TCP pseudo-header checksum = %#x, want 0xffff", got)
+			}
+		})
+	}
+}

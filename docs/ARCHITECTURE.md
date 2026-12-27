@@ -84,6 +84,13 @@ since the epoch, split into high and low words — not the seconds/microseconds
 pair used by classic pcap. Confusing the two layouts makes Wireshark show
 packets near 1970; `internal/output/pcapng_test.go` asserts the exact split.
 
+The same encoder synthesizes an IPv4/TCP frame per event with `DLT_RAW` link
+type. Both the IPv4 header checksum and the TCP checksum (over the IPv4
+pseudo-header plus the TCP segment) must be valid RFC 1071 checksums: a zero
+TCP checksum makes Wireshark reject the frame, so follow-stream cannot
+reassemble the captured plaintext. `TestPcapngTCPChecksumIsValid` verifies the
+checksum property for both directions.
+
 ## Lifecycle of one run
 
 ```mermaid
