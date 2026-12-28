@@ -16,12 +16,15 @@ import (
 )
 
 type Probe struct {
-	name  string
-	ctx   context.Context
-	ch    chan domain.Event
-	mu    sync.Mutex
-	start time.Time
-	stop  func()
+	name      string
+	ctx       context.Context // probe context derived in Initialize
+	ch        chan domain.Event
+	mu        sync.Mutex
+	cancel    context.CancelFunc // cancels ctx
+	runCtx    context.Context    // lifetime of the active generator
+	cancelRun context.CancelFunc // cancels runCtx on Stop
+	started   bool
+	tick      time.Duration // optional interval override for tests
 }
 
 func NewProbe() (domain.Probe, error) {
@@ -37,55 +40,99 @@ func (p *Probe) Initialize(ctx context.Context, cfg domain.Configuration) error 
 	if err := cfg.Validate(); err != nil {
 		return fmt.Errorf("gotls probe: invalid configuration: %w", err)
 	}
-	p.ctx, p.stop = context.WithCancel(ctx)
+	probeCtx, cancel := context.WithCancel(ctx)
+	p.mu.Lock()
+	if p.cancel != nil {
+		p.cancel() // release the previous probe context on re-initialization
+	}
+	p.ctx = probeCtx
+	p.cancel = cancel
+	p.runCtx = nil
+	p.cancelRun = nil
+	p.started = false
+	p.mu.Unlock()
 	return nil
 }
 
 func (p *Probe) Start(ctx context.Context) error {
 	p.mu.Lock()
-	p.start = time.Now()
-	p.mu.Unlock()
-	go p.mockLoop()
+	defer p.mu.Unlock()
+	if p.cancel == nil || p.ctx.Err() != nil {
+		return fmt.Errorf("gotls probe: not initialized")
+	}
+	if p.started {
+		return fmt.Errorf("gotls probe: already started")
+	}
+	// Honor both the Start context and the probe context from Initialize.
+	runCtx, cancel := context.WithCancel(ctx)
+	stopWatch := context.AfterFunc(p.ctx, cancel)
+	finish := func() {
+		stopWatch()
+		cancel()
+	}
+	p.runCtx = runCtx
+	p.cancelRun = finish
+	p.started = true
+	go p.mockLoop(runCtx, finish, p.tick)
 	return nil
 }
 
 func (p *Probe) Events() <-chan domain.Event { return p.ch }
 
 func (p *Probe) Stop(ctx context.Context) error {
-	p.stop()
+	p.mu.Lock()
+	cancel, cancelRun := p.cancel, p.cancelRun
+	p.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	if cancelRun != nil {
+		cancelRun()
+	}
 	return nil
 }
 
-func (p *Probe) Close() error { return nil }
+func (p *Probe) Close() error { return p.Stop(context.Background()) }
 
 func (p *Probe) IsRunning() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return !p.start.IsZero() && p.ctx.Err() == nil
+	return p.runCtx != nil && p.runCtx.Err() == nil
 }
 
 // mockLoop emits synthetic TLS plaintext records, resembling what the real
-// uprobe on crypto/tls.(*Conn).write would produce.
-func (p *Probe) mockLoop() {
+// uprobe on crypto/tls.(*Conn).write would produce. Every send selects on ctx
+// so an abandoned Events() channel cannot strand this goroutine, and the
+// channel is closed on every exit path.
+func (p *Probe) mockLoop(ctx context.Context, cancel context.CancelFunc, tickInterval time.Duration) {
 	sample := []struct{ dst, payload string }{
 		{"example.com:443", "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n"},
 		{"example.com:443", "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"},
 		{"api.local:8443", "POST /v1/echo HTTP/1.1\r\nHost: api.local\r\n\r\nhello"},
 	}
-	tick := time.NewTicker(400 * time.Millisecond)
+	if tickInterval <= 0 {
+		tickInterval = 400 * time.Millisecond
+	}
+	tick := time.NewTicker(tickInterval)
 	defer tick.Stop()
+	defer cancel()
 	defer close(p.ch)
 	for _, s := range sample {
 		select {
-		case <-p.ctx.Done():
+		case <-ctx.Done():
 			return
 		case <-tick.C:
-			p.ch <- &Event{
+			ev := &Event{
 				at:      time.Now(),
 				pid:     5678,
 				comm:    "gotls-demo-client",
 				dst:     s.dst,
 				payload: s.payload,
+			}
+			select {
+			case p.ch <- ev:
+			case <-ctx.Done():
+				return
 			}
 		}
 	}

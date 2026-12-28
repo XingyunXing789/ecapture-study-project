@@ -3,6 +3,30 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.13
+
+### Fixed
+- `internal/probe/gotls` was the only event generator whose channel send did
+  not select on the probe context. If the consumer stopped reading (for
+  example after `--max-events` or an encoder error) while the channel was full,
+  `mockLoop` blocked forever on the send and ignored `Stop`, leaking the
+  goroutine. Its facade also panicked when `Start`, `Stop`, or `Close` was
+  called before `Initialize`, and a second `Start` could spawn two generators
+  that both closed `Events()`.
+- The generator now derives its run context from both the `Initialize` and
+  `Start` contexts, sends select on cancellation, closes `Events()` on every
+  exit, and guards `Start`/`Stop`/`Close`/`IsRunning` against uninitialized or
+  repeated starts.
+
+### Verified
+- Added `TestMockLoopStopsOnCancelWithFullChannel` and
+  `TestProbeLifecycleGuards` in `internal/probe/gotls/probe_test.go`; both
+  failed before the fix and pass after it.
+- Documented the single-use generator and uninitialized-facade contract in
+  `docs/ARCHITECTURE.md`.
+- Windows: build, vet, all tests, golangci-lint (0 issues); cross-build
+  `GOOS=linux go build ./...` and `GOOS=linux go vet ./...`.
+
 ## 0.14.12
 
 ### Fixed

@@ -139,10 +139,13 @@ The same ownership rule applies to `--max-events`: `events.Limit` forwards
 events from its own goroutine, so `Runner.Run` derives a cancelable context and
 cancels it on every return. A dispatcher error or early stop cannot leave a
 forwarder blocked on an abandoned channel. Probe event generators (including
-the dry-run mocks) obey the mirror image of that contract: every send selects
-on the probe's context, and the generator closes `Events()` and clears its
-`IsRunning` state on every exit path. Otherwise an abandoned full channel would
-strand the producer goroutine after the dispatcher has already stopped reading.
+the dry-run mocks, including `gotls`'s single generator) obey the mirror image
+of that contract: every send selects on the probe's context, and the generator
+closes `Events()` and clears its `IsRunning` state on every exit path. Otherwise
+an abandoned full channel would strand the producer goroutine after the
+dispatcher has already stopped reading. A generator that owns `Events()` is
+single-use: `Start` rejects a second call so `close(Events())` cannot happen
+twice, and `Stop`/`Close` are safe to call before `Initialize`.
 
 ## The rules are executable
 
