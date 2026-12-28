@@ -3,6 +3,27 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.14
+
+### Fixed
+- The five facade probes (`bash`, `zsh`, `tls`, `mysql`, `redis`) panicked on
+  `Stop` or `Close` before `Initialize` (or after a failed `Initialize`),
+  because they dereferenced a nil `cancel` function or a nil `impl` interface.
+  `Start` already guarded that state; cleanup now does too. Re-initialization
+  also cancels the previous probe context instead of leaking it, matching the
+  `gotls` facade.
+- Clarified the `domain.Probe` interface comments and `docs/ARCHITECTURE.md`
+  so the uninitialized-lifecycle invariant applies to every registered probe.
+
+### Verified
+- Added `TestRegisteredProbesHonorUninitializedLifecycle` in
+  `internal/runtime/probe_contract_test.go`, covering all seven production
+  probes across uninitialized `Start`/`Stop`/`Close`/`IsRunning`, failed
+  `Initialize`, and re-initialization. It failed with a nil-pointer panic
+  before the fix and passes after it.
+- Windows: build, vet, all tests, golangci-lint (0 issues); cross-build
+  `GOOS=linux go build ./...`, `go vet ./...`, and golangci-lint (0 issues).
+
 ## 0.14.13
 
 ### Fixed

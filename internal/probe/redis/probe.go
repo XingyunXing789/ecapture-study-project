@@ -52,6 +52,9 @@ func (p *Probe) Initialize(ctx context.Context, cfg domain.Configuration) error 
 	if err := cfg.Validate(); err != nil {
 		return fmt.Errorf("redis probe: invalid configuration: %w", err)
 	}
+	if p.cancel != nil {
+		p.cancel(fmt.Errorf("redis probe: re-initialized"))
+	}
 	p.ctx, p.cancel = context.WithCancelCause(ctx)
 	if dr, ok := cfg.(dryRunConfig); ok && dr.GetDryRun() {
 		p.impl = &mockImpl{}
@@ -72,11 +75,22 @@ func (p *Probe) Start(ctx context.Context) error {
 func (p *Probe) Events() <-chan domain.Event { return p.ch }
 
 func (p *Probe) Stop(ctx context.Context) error {
+	if p.cancel == nil {
+		return nil
+	}
 	p.cancel(fmt.Errorf("probe stopped"))
+	if p.impl == nil {
+		return nil
+	}
 	return p.impl.Stop(ctx)
 }
 
-func (p *Probe) Close() error { return p.impl.Close() }
+func (p *Probe) Close() error {
+	if p.impl == nil {
+		return nil
+	}
+	return p.impl.Close()
+}
 
 func (p *Probe) IsRunning() bool {
 	p.mu.Lock()

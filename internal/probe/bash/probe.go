@@ -55,6 +55,9 @@ func (p *Probe) Initialize(ctx context.Context, cfg domain.Configuration) error 
 	if err := cfg.Validate(); err != nil {
 		return fmt.Errorf("bash probe: invalid configuration: %w", err)
 	}
+	if p.cancel != nil {
+		p.cancel(fmt.Errorf("bash probe: re-initialized"))
+	}
 	p.ctx, p.cancel = context.WithCancelCause(ctx)
 	p.cfg = cfg
 
@@ -77,11 +80,22 @@ func (p *Probe) Start(ctx context.Context) error {
 func (p *Probe) Events() <-chan domain.Event { return p.ch }
 
 func (p *Probe) Stop(ctx context.Context) error {
+	if p.cancel == nil {
+		return nil
+	}
 	p.cancel(fmt.Errorf("probe stopped"))
+	if p.impl == nil {
+		return nil
+	}
 	return p.impl.Stop(ctx)
 }
 
-func (p *Probe) Close() error { return p.impl.Close() }
+func (p *Probe) Close() error {
+	if p.impl == nil {
+		return nil
+	}
+	return p.impl.Close()
+}
 
 func (p *Probe) IsRunning() bool {
 	if p.impl == nil {

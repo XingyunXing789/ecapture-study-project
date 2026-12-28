@@ -145,7 +145,13 @@ closes `Events()` and clears its `IsRunning` state on every exit path. Otherwise
 an abandoned full channel would strand the producer goroutine after the
 dispatcher has already stopped reading. A generator that owns `Events()` is
 single-use: `Start` rejects a second call so `close(Events())` cannot happen
-twice, and `Stop`/`Close` are safe to call before `Initialize`.
+twice. Across **every** registered probe, `Start` rejects an uninitialized
+instance while `Stop`, `Close` and `IsRunning` must be safe before
+`Initialize` and after a failed `Initialize`; the facade implementations
+(`bash`, `zsh`, `tls`, `mysql`, `redis`) release a previous probe context when
+re-initialized so callers can reuse an instance without leaking contexts.
+`TestRegisteredProbesHonorUninitializedLifecycle` in `internal/runtime`
+enforces this contract against all production probes.
 
 ## The rules are executable
 

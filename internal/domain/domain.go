@@ -45,9 +45,11 @@ type Probe interface {
 	Start(ctx context.Context) error
 	// Events returns the stream this probe pushes decoded events into.
 	Events() <-chan Event
-	// Stop halts capture without releasing resources.
+	// Stop halts capture without releasing resources. It must be safe to call
+	// before Initialize and after a failed Initialize (no-op in those states).
 	Stop(ctx context.Context) error
-	// Close releases all resources. Called after Stop.
+	// Close releases all resources. Called after Stop; also safe before
+	// Initialize and after a failed Initialize.
 	Close() error
 	// IsRunning reports whether the probe is currently capturing.
 	IsRunning() bool
