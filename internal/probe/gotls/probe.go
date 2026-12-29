@@ -105,10 +105,10 @@ func (p *Probe) IsRunning() bool {
 // so an abandoned Events() channel cannot strand this goroutine, and the
 // channel is closed on every exit path.
 func (p *Probe) mockLoop(ctx context.Context, cancel context.CancelFunc, tickInterval time.Duration) {
-	sample := []struct{ dst, payload string }{
-		{"example.com:443", "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n"},
-		{"example.com:443", "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"},
-		{"api.local:8443", "POST /v1/echo HTTP/1.1\r\nHost: api.local\r\n\r\nhello"},
+	sample := []struct{ dst, payload, direction string }{
+		{"example.com:443", "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n", "out"},
+		{"example.com:443", "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok", "in"},
+		{"api.local:8443", "POST /v1/echo HTTP/1.1\r\nHost: api.local\r\n\r\nhello", "out"},
 	}
 	if tickInterval <= 0 {
 		tickInterval = 400 * time.Millisecond
@@ -123,11 +123,12 @@ func (p *Probe) mockLoop(ctx context.Context, cancel context.CancelFunc, tickInt
 			return
 		case <-tick.C:
 			ev := &Event{
-				at:      time.Now(),
-				pid:     5678,
-				comm:    "gotls-demo-client",
-				dst:     s.dst,
-				payload: s.payload,
+				at:        time.Now(),
+				pid:       5678,
+				comm:      "gotls-demo-client",
+				dst:       s.dst,
+				direction: s.direction,
+				payload:   s.payload,
 			}
 			select {
 			case p.ch <- ev:

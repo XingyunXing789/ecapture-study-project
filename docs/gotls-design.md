@@ -46,7 +46,8 @@ The candidate boundaries inside `crypto/tls`, from safest to riskiest:
 **Decision:** implement (1) first, add (2) in a second step so the probe
 matches the bidirectional behavior of the OpenSSL `tls` probe, then reuse the
 `domain.StreamChunk` contract already used by `tls` so pcapng export works
-without touching `internal/output`.
+without touching `internal/output`. The `--dry-run` mock already emits
+`domain.StreamChunk` events with `Payload()` and `Direction()` (`out`/`in`).
 
 ## 3. How to find the uprobe address
 

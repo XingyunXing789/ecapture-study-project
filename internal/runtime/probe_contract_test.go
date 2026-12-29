@@ -2,10 +2,14 @@ package runtime
 
 import (
 	"context"
+	"encoding/binary"
 	"testing"
+	"time"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/config"
+	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
 	"github.com/XingyunXing789/ecapture-study-project/internal/factory"
+	"github.com/XingyunXing789/ecapture-study-project/internal/output"
 
 	// Link every probe into the registry so this contract test covers all of
 	// them, not just the probe imported by runner_test.go.
@@ -81,5 +85,76 @@ func TestRegisteredProbesHonorUninitializedLifecycle(t *testing.T) {
 				t.Errorf("Close after re-Initialize: %v", err)
 			}
 		})
+	}
+}
+
+// TestGoTLSEventsHonorStreamChunkContract checks that every event emitted by
+// the GoTLS probe satisfies domain.StreamChunk and that pcapng frames carry
+// the raw captured plaintext instead of the human-readable String() form.
+// docs/gotls-design.md requires this contract so pcapng export needs no
+// probe-specific field lookups in internal/output.
+func TestGoTLSEventsHonorStreamChunkContract(t *testing.T) {
+	p, err := factory.CreateProbe(factory.ProbeTypeGoTLS)
+	if err != nil {
+		t.Fatalf("CreateProbe: %v", err)
+	}
+	cfg := &config.CommonConfig{OutputFormat: "pcapng", DryRun: true}
+	if err := p.Initialize(context.Background(), cfg); err != nil {
+		t.Fatalf("Initialize: %v", err)
+	}
+	if err := p.Start(context.Background()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	defer func() { _ = p.Close() }()
+
+	want := []struct {
+		payload   string
+		direction string
+	}{
+		{"GET / HTTP/1.1\r\nHost: example.com\r\n\r\n", "out"},
+		{"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok", "in"},
+		{"POST /v1/echo HTTP/1.1\r\nHost: api.local\r\n\r\nhello", "out"},
+	}
+
+	for i, expected := range want {
+		var ev domain.Event
+		select {
+		case ev = <-p.Events():
+		case <-time.After(3 * time.Second):
+			t.Fatalf("timed out waiting for event #%d", i+1)
+		}
+
+		chunk, ok := ev.(domain.StreamChunk)
+		if !ok {
+			t.Fatalf("event #%d (%T) does not implement domain.StreamChunk", i+1, ev)
+		}
+		if got := string(chunk.Payload()); got != expected.payload {
+			t.Errorf("event #%d Payload() = %q, want %q", i+1, got, expected.payload)
+		}
+		if got := chunk.Direction(); got != expected.direction {
+			t.Errorf("event #%d Direction() = %q, want %q", i+1, got, expected.direction)
+		}
+
+		// Verify the pcapng encoder consumes the typed payload, not String().
+		enc := &output.PcapngEncoder{}
+		frame, err := enc.Encode(ev)
+		if err != nil {
+			t.Fatalf("Encode event #%d: %v", i+1, err)
+		}
+		// SHB (28) + IDB (20) precede the first EPB; caplen at EPB+20.
+		epb := frame[48:]
+		caplen := binary.LittleEndian.Uint32(epb[20:24])
+		pkt := epb[28 : 28+caplen]
+		ipLen := int(binary.BigEndian.Uint16(pkt[2:4]))
+		if ipLen < 40 || ipLen > len(pkt) {
+			t.Fatalf("event #%d invalid IPv4 total length %d (packet %d bytes)", i+1, ipLen, len(pkt))
+		}
+		if got := string(pkt[40:ipLen]); got != expected.payload {
+			t.Errorf("event #%d pcapng TCP payload = %q, want %q", i+1, got, expected.payload)
+		}
+		if expected.direction == "in" && binary.BigEndian.Uint16(pkt[20:22]) != 443 {
+			t.Errorf("event #%d inbound TCP source port = %d, want 443", i+1,
+				binary.BigEndian.Uint16(pkt[20:22]))
+		}
 	}
 }

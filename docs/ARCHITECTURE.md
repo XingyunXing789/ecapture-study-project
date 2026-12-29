@@ -91,6 +91,12 @@ TCP checksum makes Wireshark reject the frame, so follow-stream cannot
 reassemble the captured plaintext. `TestPcapngTCPChecksumIsValid` verifies the
 checksum property for both directions.
 
+The frame payload comes from `domain.StreamChunk` (`Payload()` and
+`Direction()`), never from `Fields()` or `String()`. `tls.Event` and
+`gotls.Event` both assert that contract at compile time, so a plaintext probe
+that forgets it cannot silently export `String()` headers as pcapng packet
+data; `TestGoTLSEventsHonorStreamChunkContract` guards the end-to-end behavior.
+
 ## Lifecycle of one run
 
 ```mermaid

@@ -3,6 +3,30 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.15
+
+### Fixed
+- `internal/probe/gotls` emitted events that satisfied only `domain.Event`,
+  despite `docs/gotls-design.md` requiring `domain.StreamChunk` so pcapng
+  export works without probe-specific logic. As a result, `--output pcapng`
+  with `gotls --dry-run` wrapped the human-readable `String()` header into
+  each IPv4/TCP frame instead of the captured plaintext, and could not mark
+  inbound records. `gotls.Event` now implements `Payload()` and `Direction()`
+  with a compile-time `domain.StreamChunk` assertion, and the mock generator
+  tags each sample with its direction. Structured output also includes
+  `direction`, matching the OpenSSL `tls` probe.
+
+### Verified
+- Added `TestGoTLSEventsHonorStreamChunkContract` in
+  `internal/runtime/probe_contract_test.go`, asserting payload bytes,
+  direction, and exact pcapng TCP payload for all three mock records. It
+  failed before the fix (`*gotls.Event does not implement domain.StreamChunk`)
+  and passes after it.
+- Updated `docs/ARCHITECTURE.md` and `docs/gotls-design.md` to document the
+  `StreamChunk` contract for plaintext probes.
+- Windows: build, vet, all tests, golangci-lint (0 issues); cross-build
+  `GOOS=linux go build ./...`, `go vet ./...`, and golangci-lint (0 issues).
+
 ## 0.14.14
 
 ### Fixed
