@@ -1,6 +1,10 @@
 package redis
 
-import "testing"
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
 
 func TestDecodeRESP(t *testing.T) {
 	cases := []struct{ in, want string }{
@@ -23,6 +27,32 @@ func TestDecodeRESP(t *testing.T) {
 		if got := DecodeRESP(c.in); got != c.want {
 			t.Errorf("DecodeRESP(%q) = %q, want %q", c.in, got, c.want)
 		}
+	}
+}
+
+// A truncated or corrupt capture can declare an arbitrarily large array
+// count. Preallocating from that untrusted number must not crash the process.
+func TestDecodeRESPBoundsPreallocationOnHugeCount(t *testing.T) {
+	in := "*99999999999\r\n$4\r\nping\r\n"
+	if got := DecodeRESP(in); got != "ping" {
+		t.Fatalf("DecodeRESP(huge count) = %q, want %q", got, "ping")
+	}
+}
+
+// Arguments beyond the initial preallocation cap must still be decoded in
+// full (the slice simply grows as real elements are parsed).
+func TestDecodeRESPMoreArgumentsThanPreallocCap(t *testing.T) {
+	const n = 100
+	var frame string
+	want := make([]string, 0, n)
+	for i := 0; i < n; i++ {
+		arg := fmt.Sprintf("arg%d", i)
+		frame += fmt.Sprintf("$%d\r\n%s\r\n", len(arg), arg)
+		want = append(want, arg)
+	}
+	in := fmt.Sprintf("*%d\r\n%s", n, frame)
+	if got := DecodeRESP(in); got != strings.Join(want, " ") {
+		t.Fatalf("DecodeRESP with %d args = %q, want %q", n, got, strings.Join(want, " "))
 	}
 }
 

@@ -3,6 +3,26 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.16
+
+### Fixed
+- `redis.DecodeRESP` preallocated its argument slice using the array count
+  read directly from captured bytes. A truncated or corrupt capture with a
+  huge declared count (for example `*99999999999`) could crash the whole
+  capture process with an out-of-memory fatal error. Preallocation is now
+  bounded by the available payload (smallest bulk argument is 6 bytes) and a
+  64-element cap; the parser still grows the slice for legitimate large
+  commands and keeps every complete element parsed so far.
+
+### Verified
+- Added `TestDecodeRESPBoundsPreallocationOnHugeCount` (failed before the fix
+  with `fatal error: out of memory`) and
+  `TestDecodeRESPMoreArgumentsThanPreallocCap` in
+  `internal/probe/redis/event_test.go`.
+- Updated `docs/ARCHITECTURE.md` with the untrusted-capture-bytes decoder
+  contract.
+- Windows and `GOOS=linux`: build, vet, all tests, golangci-lint (0 issues).
+
 ## 0.14.15
 
 ### Fixed

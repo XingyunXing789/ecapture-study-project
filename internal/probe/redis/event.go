@@ -58,7 +58,13 @@ func DecodeRESP(s string) string {
 	}
 
 	rest := s[header+2:]
-	parts := make([]string, 0, count)
+	// The array count comes from untrusted capture bytes: a truncated or
+	// corrupt read can declare a huge count. Bound the initial slice capacity
+	// by both the smallest possible bulk argument ("$0\r\n\r\n") and a small
+	// constant, so one garbage packet cannot trigger an OOM before parsing
+	// discovers the frame is incomplete.
+	const maxPrealloc = 64
+	parts := make([]string, 0, min(count, len(rest)/6, maxPrealloc))
 	for len(parts) < count && len(rest) > 0 {
 		if rest[0] != '$' {
 			return printable(s)

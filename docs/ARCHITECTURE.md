@@ -91,6 +91,12 @@ TCP checksum makes Wireshark reject the frame, so follow-stream cannot
 reassemble the captured plaintext. `TestPcapngTCPChecksumIsValid` verifies the
 checksum property for both directions.
 
+Probe decoders treat captured bytes as untrusted input: a truncated or
+corrupted read can carry arbitrary length prefixes (for example a huge RESP
+array count). `redis.DecodeRESP` therefore bounds slice preallocation by the
+available payload and a fixed cap rather than trusting the declared element
+count, while still keeping every complete element parsed so far.
+
 The frame payload comes from `domain.StreamChunk` (`Payload()` and
 `Direction()`), never from `Fields()` or `String()`. `tls.Event` and
 `gotls.Event` both assert that contract at compile time, so a plaintext probe
