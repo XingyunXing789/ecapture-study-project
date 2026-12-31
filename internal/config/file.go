@@ -2,7 +2,9 @@ package config
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 
 	"gopkg.in/yaml.v3"
@@ -24,7 +26,9 @@ type File struct {
 
 // LoadFile reads and validates a YAML config file. Unknown keys are rejected
 // so a typo (say "output-file:" vs "outputfile:") fails loudly instead of
-// being silently ignored.
+// being silently ignored. An empty or comment-only file is a valid "no
+// overrides" config, while a second YAML document is rejected: applying only
+// the first document would silently drop half of the user's settings.
 func LoadFile(path string) (*File, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -34,6 +38,17 @@ func LoadFile(path string) (*File, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(&f); err != nil {
+		if errors.Is(err, io.EOF) {
+			return &f, nil
+		}
+		return nil, fmt.Errorf("parse config %s: %w", path, err)
+	}
+	var extra any
+	if err := dec.Decode(&extra); err == nil {
+		if extra != nil {
+			return nil, fmt.Errorf("parse config %s: multiple YAML documents are not supported", path)
+		}
+	} else if !errors.Is(err, io.EOF) {
 		return nil, fmt.Errorf("parse config %s: %w", path, err)
 	}
 	return &f, nil

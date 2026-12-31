@@ -1,0 +1,72 @@
+<svg width="100%" viewBox="0 0 680 400" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>runtime.Runner as a library boundary</title>
+<desc>Two callers, the cobra CLI and an embedder such as a test or an HTTP control plane, build a Runner with Cfg, Type and an optional Log. Run validates, runs the probe and returns errors; events go to stdout and an optional file, progress goes to Log, and cleanup is owned by the runner.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px; font-weight: 500; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5px; fill: var(--node-text-sub); }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="400" fill="#ffffff"/>
+<text class="head" x="40" y="32">Two callers, one orchestrator — Runner knows nothing about cobra or os.Exit</text>
+
+<g class="c-blue">
+  <rect class="nb" x="40" y="52" width="150" height="58" rx="8"/>
+  <text class="nt" x="115" y="72" text-anchor="middle" dominant-baseline="central">cli/cmd</text>
+  <text class="ns" x="115" y="91" text-anchor="middle" dominant-baseline="central">parses flags, owns SIGINT</text>
+</g>
+<g class="c-blue">
+  <rect class="nb" x="40" y="126" width="150" height="58" rx="8"/>
+  <text class="nt" x="115" y="146" text-anchor="middle" dominant-baseline="central">tests / HTTP plane</text>
+  <text class="ns" x="115" y="165" text-anchor="middle" dominant-baseline="central">constructs Runner directly</text>
+</g>
+<line class="arr" x1="190" y1="81" x2="240" y2="102"/>
+<line class="arr" x1="190" y1="155" x2="240" y2="128"/>
+
+<g class="c-amber">
+  <rect class="nb" x="244" y="70" width="176" height="92" rx="8"/>
+  <text class="nt" x="332" y="90" text-anchor="middle" dominant-baseline="central">Runner</text>
+  <text class="ns" x="332" y="110" text-anchor="middle" dominant-baseline="central">Cfg *config.CommonConfig</text>
+  <text class="ns" x="332" y="126" text-anchor="middle" dominant-baseline="central">Type factory.ProbeType</text>
+  <text class="ns" x="332" y="142" text-anchor="middle" dominant-baseline="central">Log io.Writer (optional)</text>
+</g>
+<line class="arr" x1="420" y1="116" x2="462" y2="116"/>
+
+<g class="c-teal">
+  <rect class="nb" x="466" y="62" width="174" height="50" rx="8"/>
+  <text class="nt" x="553" y="80" text-anchor="middle" dominant-baseline="central">Run(ctx) error</text>
+  <text class="ns" x="553" y="98" text-anchor="middle" dominant-baseline="central">the only entry point</text>
+</g>
+<g class="c-teal">
+  <rect class="nb" x="466" y="126" width="174" height="50" rx="8"/>
+  <text class="nt" x="553" y="144" text-anchor="middle" dominant-baseline="central">errors returned</text>
+  <text class="ns" x="553" y="162" text-anchor="middle" dominant-baseline="central">validate · start · encode</text>
+</g>
+<line class="arr" x1="553" y1="112" x2="553" y2="124"/>
+
+<g class="c-gray">
+  <rect class="nb" x="40" y="196" width="600" height="112" rx="8"/>
+  <text class="nt" x="54" y="216">What Run owns once called</text>
+  <text class="note" x="54" y="238">inputs   Cfg is validated inside Run (bad --comm / --filter / --max-events fail before any resource exists)</text>
+  <text class="note" x="54" y="256">outputs  events → encoder → stdout + optional --output-file;  progress lines → Log (nil Log = io.Discard)</text>
+  <text class="note" x="54" y="274">cleanup  Stop → Close on the probe, Close on the file writer, cancel of the --max-events forwarder</text>
+  <text class="note" x="54" y="292">errors   returned to the caller; the CLI is the only layer that prints them and exits non-zero</text>
+</g>
+
+<g class="c-teal">
+  <rect class="nb" x="40" y="322" width="600" height="62" rx="8"/>
+  <text class="note" x="54" y="344">Embedding contract: Cfg and Type are required; Log, OutputFile and DryRun are optional.  0.14.20: nil Log no</text>
+  <text class="note" x="54" y="362">longer panics (TestRunnerToleratesNilLog), so a headless caller can omit the progress sink entirely.</text>
+</g>
+</svg>

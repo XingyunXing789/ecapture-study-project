@@ -40,6 +40,18 @@ func TestRunnerNeedsNoCobra(t *testing.T) {
 	}
 }
 
+// Log is optional for embedders (tests, an HTTP control plane). A nil Log used
+// to panic inside fmt.Fprintf once the probe started; the runner must treat it
+// as "no progress output" and still complete the run.
+func TestRunnerToleratesNilLog(t *testing.T) {
+	cfg := &config.CommonConfig{OutputFormat: "text", MaxEvents: 1, DryRun: true}
+	r := &Runner{Cfg: cfg, Type: factory.ProbeTypeBash}
+
+	if err := r.Run(context.Background()); err != nil {
+		t.Fatalf("run with nil Log: %v", err)
+	}
+}
+
 // cleanupProbeType is registered only by this test file so the runner can be
 // driven with a probe whose Stop/Close calls are observable.
 const cleanupProbeType factory.ProbeType = "runtime-cleanup-test"

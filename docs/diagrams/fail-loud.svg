@@ -1,0 +1,74 @@
+<svg width="100%" viewBox="0 0 680 420" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Fail loud: four settings that used to fail silently</title>
+<desc>A four-row table. Columns: setting, behaviour before the fix (silently wrong or crashing), explicit contract after the fix.</desc>
+<defs>
+  <style>
+    .hdr { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px; font-weight: 600; fill: #1f2328; }
+    .k { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11.5px; font-weight: 600; fill: #1f2328; }
+    .b { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; fill: #424a53; }
+    .cell-red { fill: #ffebe9; stroke: #ff8182; stroke-width: 0.5; }
+    .cell-green { fill: #dafbe1; stroke: #4ac26b; stroke-width: 0.5; }
+    .cell-key { fill: #f6f8fa; stroke: #d0d7de; stroke-width: 0.5; }
+    .title { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+  </style>
+</defs>
+<rect width="680" height="420" fill="#ffffff"/>
+<text class="title" x="40" y="34">Every setting either works as typed or returns an error — never "sort of works"</text>
+
+<text class="hdr" x="52" y="62">setting</text>
+<text class="hdr" x="222" y="62">before: silent or crash</text>
+<text class="hdr" x="452" y="62">after: explicit contract</text>
+
+<!-- row 1 -->
+<rect class="cell-key" x="40" y="72" width="170" height="68" rx="6"/>
+<text class="k" x="52" y="94">--max-events=-1</text>
+<text class="b" x="52" y="112">(or YAML max-events: -3)</text>
+<rect class="cell-red" x="214" y="72" width="220" height="68" rx="6"/>
+<text class="b" x="224" y="94">Limit(n &lt;= 0) disables the limit</text>
+<text class="b" x="224" y="112">capture runs until Ctrl+C</text>
+<text class="b" x="224" y="128">user asked for a limit, got none</text>
+<rect class="cell-green" x="444" y="72" width="196" height="68" rx="6"/>
+<text class="b" x="454" y="94">Validate() error:</text>
+<text class="b" x="454" y="112">must be 0 (unlimited) or</text>
+<text class="b" x="454" y="128">a positive number</text>
+
+<!-- row 2 -->
+<rect class="cell-key" x="40" y="148" width="170" height="62" rx="6"/>
+<text class="k" x="52" y="170">-c empty.yaml</text>
+<text class="b" x="52" y="188">empty or comment-only file</text>
+<rect class="cell-red" x="214" y="148" width="220" height="62" rx="6"/>
+<text class="b" x="224" y="170">parse config x: EOF</text>
+<text class="b" x="224" y="188">a "no overrides" file looks broken</text>
+<rect class="cell-green" x="444" y="148" width="196" height="62" rx="6"/>
+<text class="b" x="454" y="170">loads as an empty File</text>
+<text class="b" x="454" y="188">no key changes → defaults apply</text>
+
+<!-- row 3 -->
+<rect class="cell-key" x="40" y="218" width="170" height="68" rx="6"/>
+<text class="k" x="52" y="240">YAML with two</text>
+<text class="k" x="52" y="256">documents</text>
+<text class="b" x="52" y="274">output: json / --- / output: csv</text>
+<rect class="cell-red" x="214" y="218" width="220" height="68" rx="6"/>
+<text class="b" x="224" y="240">second document silently</text>
+<text class="b" x="224" y="256">ignored</text>
+<text class="b" x="224" y="274">half the settings disappear</text>
+<rect class="cell-green" x="444" y="218" width="196" height="68" rx="6"/>
+<text class="b" x="454" y="240">error: multiple YAML</text>
+<text class="b" x="454" y="256">documents not supported</text>
+<text class="b" x="454" y="274">(a trailing --- still allowed)</text>
+
+<!-- row 4 -->
+<rect class="cell-key" x="40" y="294" width="170" height="68" rx="6"/>
+<text class="k" x="52" y="316">Runner{Cfg, Type}</text>
+<text class="b" x="52" y="334">Log left nil by an embedder</text>
+<rect class="cell-red" x="214" y="294" width="220" height="68" rx="6"/>
+<text class="b" x="224" y="316">panic: nil pointer</text>
+<text class="b" x="224" y="334">inside fmt.Fprintf(r.Log, …)</text>
+<text class="b" x="224" y="350">after probe.Start succeeded</text>
+<rect class="cell-green" x="444" y="294" width="196" height="68" rx="6"/>
+<text class="b" x="454" y="316">nil Log → io.Discard</text>
+<text class="b" x="454" y="334">progress dropped, run</text>
+<text class="b" x="454" y="350">completes normally</text>
+
+<text class="b" x="40" y="392">Each row has a failing-before / passing-after test; reverting any single guard makes its test fail.</text>
+</svg>

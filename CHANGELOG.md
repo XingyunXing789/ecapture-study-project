@@ -3,6 +3,46 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.20
+
+### Fixed
+- `config.CommonConfig.Validate` accepted a negative `--max-events`. The value
+  reached `events.Limit`, where `n <= 0` disables the limit, so
+  `--max-events=-1` silently captured forever instead of failing. Validation
+  now rejects negative limits with an explicit error (`0` still means
+  unlimited).
+- `config.CommonConfig.Validate` is re-entrant and may run on the same struct
+  more than once (`Runner.Run` validates on every run and probes validate again
+  in `Initialize`). Clearing `Filter` left the previously compiled `FilterRe`
+  in place, so a reused config kept filtering with a pattern it no longer
+  contained, and a failed recompilation also left the stale regexp behind.
+  `FilterRe` is now rebuilt from scratch on every call.
+- `config.LoadFile` rejected an empty or comment-only YAML file with a raw
+  `EOF` error even though it simply means "no overrides", and silently ignored
+  every YAML document after the first, dropping half of a multi-document file.
+  Empty/comment-only files now load as an empty `File`; a second non-empty
+  document is rejected; a trailing `---` marker stays valid.
+- `runtime.Runner.Run` panicked with a nil-pointer dereference when `Log` was
+  nil, although `Runner` is documented as embeddable without the CLI (tests,
+  an HTTP control plane). A nil `Log` now falls back to `io.Discard`.
+
+### Changed
+- `factory.SupportedProbes` now returns probe type names sorted
+  lexicographically. Go randomizes map iteration, so `ecapture-study list` and
+  the "unknown probe type" error message listed the same probes in a different
+  order on every run.
+
+### Verified
+- New failing-before/passing-after tests: `TestValidateRejectsNegativeMaxEvents`,
+  `TestValidateClearsStaleFilterRegexpOnReuse`,
+  `TestValidateRejectsInvalidFilterAfterReuse`, `TestLoadFileAcceptsEmptyFile`,
+  `TestLoadFileRejectsSecondDocument`, `TestLoadFileAcceptsTrailingDocumentMarker`,
+  `TestRunnerToleratesNilLog` (panicked before), `TestSupportedProbesAreSorted`
+  (map-order flake before) and `TestValidateAcceptsNonNegativeMaxEvents`.
+- Mutation-tested every guard: reverting each fix individually makes its test
+  fail (negative limit, stale regexp, unsorted registry, nil `Log`).
+- Windows and `GOOS=linux`: build, vet, all tests, golangci-lint (0 issues).
+
 ## 0.14.19
 
 ### Added

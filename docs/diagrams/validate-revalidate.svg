@@ -1,0 +1,76 @@
+<svg width="100%" viewBox="0 0 680 420" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Validate is re-entrant: stale filter regexp before and after the fix</title>
+<desc>Left: before the fix, reusing a CommonConfig after clearing Filter keeps the old compiled FilterRe, so the dispatcher still filters with the removed pattern. Right: after the fix, Validate resets FilterRe and only compiles when Filter is non-empty.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px; font-weight: 500; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5px; fill: var(--node-text-sub); }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .div { stroke: #d0d7de; stroke-width: 0.8; stroke-dasharray: 4 4; }
+  </style>
+</defs>
+<rect width="680" height="420" fill="#ffffff"/>
+<text class="head" x="40" y="32">The same *CommonConfig is validated twice (Runner.Run validates on every run)</text>
+<line class="div" x1="340" y1="44" x2="340" y2="404"/>
+
+<text class="head" x="40" y="64">Before: derived state survived validation</text>
+<g class="c-red">
+  <rect class="nb" x="40" y="78" width="280" height="62" rx="8"/>
+  <text class="nt" x="54" y="98">Run 1 · Filter = "curl"</text>
+  <text class="ns" x="54" y="116">Validate() → FilterRe = /curl/</text>
+  <text class="ns" x="54" y="131">dispatcher drops every non-curl event</text>
+</g>
+<line class="arr" x1="180" y1="140" x2="180" y2="158"/>
+<g class="c-red">
+  <rect class="nb" x="40" y="162" width="280" height="48" rx="8"/>
+  <text class="nt" x="54" y="180">Between runs: Filter = "" (cleared)</text>
+  <text class="ns" x="54" y="197">caller only clears the plain string field</text>
+</g>
+<line class="arr" x1="180" y1="210" x2="180" y2="228"/>
+<g class="c-red">
+  <rect class="nb" x="40" y="232" width="280" height="78" rx="8"/>
+  <text class="nt" x="54" y="252">Run 2 · Validate()</text>
+  <text class="ns" x="54" y="270">if Filter != "" { compile }   ← nothing runs</text>
+  <text class="ns" x="54" y="286">FilterRe still points at /curl/ (stale)</text>
+  <text class="ns" x="54" y="301">GetFilter() != nil → matcher still installed</text>
+</g>
+<text class="note" x="40" y="336">Result: a filter the caller removed keeps dropping events, silently.</text>
+<text class="note" x="40" y="352">The old regexp also survives a failed recompile of a new pattern.</text>
+
+<text class="head" x="360" y="64">After: derived state is rebuilt on every call</text>
+<g class="c-green">
+  <rect class="nb" x="360" y="78" width="280" height="62" rx="8"/>
+  <text class="nt" x="374" y="98">Run 1 · Filter = "curl"</text>
+  <text class="ns" x="374" y="116">Validate() → FilterRe = /curl/</text>
+  <text class="ns" x="374" y="131">matcher installed, matching events pass</text>
+</g>
+<line class="arr" x1="500" y1="140" x2="500" y2="158"/>
+<g class="c-green">
+  <rect class="nb" x="360" y="162" width="280" height="48" rx="8"/>
+  <text class="nt" x="374" y="180">Between runs: Filter = "" (cleared)</text>
+  <text class="ns" x="374" y="197">the same struct is reused by design</text>
+</g>
+<line class="arr" x1="500" y1="210" x2="500" y2="228"/>
+<g class="c-green">
+  <rect class="nb" x="360" y="232" width="280" height="78" rx="8"/>
+  <text class="nt" x="374" y="252">Run 2 · Validate()</text>
+  <text class="ns" x="374" y="270">FilterRe = nil, then compile only if set</text>
+  <text class="ns" x="374" y="286">GetFilter() == nil → no matcher installed</text>
+  <text class="ns" x="374" y="301">a failed compile leaves FilterRe nil too</text>
+</g>
+<text class="note" x="360" y="336">Result: Filter and FilterRe can never disagree after Validate returns.</text>
+<text class="note" x="360" y="352">Contract: Validate is re-entrant — call it as often as you like.</text>
+
+<g class="c-green">
+  <rect class="nb" x="40" y="368" width="600" height="38" rx="8"/>
+  <text class="note" x="54" y="391">TestValidateClearsStaleFilterRegexpOnReuse · TestValidateRejectsInvalidFilterAfterReuse (both failed before the fix)</text>
+</g>
+</svg>

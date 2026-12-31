@@ -58,3 +58,27 @@ func TestBashProbeRegistered(t *testing.T) {
 		t.Skip("no probes linked into this test binary")
 	}
 }
+
+// SupportedProbes must be deterministic. Go randomizes map iteration, so an
+// unsorted list makes `ecapture-study list` and the "unknown probe type"
+// error message change from run to run. The helper is exercised on a private
+// registry so the test does not depend on which probes are linked in.
+func TestSupportedProbesAreSorted(t *testing.T) {
+	r := &registry{constructors: map[ProbeType]ProbeConstructor{}}
+	want := []ProbeType{"bash", "gotls", "hello", "mysql", "redis", "tls", "zsh"}
+	for _, name := range want {
+		r.constructors[name] = func() (domain.Probe, error) { return &fakeProbe{name: string(name)}, nil }
+	}
+
+	for i := 0; i < 100; i++ {
+		got := r.supported()
+		if len(got) != len(want) {
+			t.Fatalf("supported() returned %d names, want %d", len(got), len(want))
+		}
+		for j := range want {
+			if got[j] != want[j] {
+				t.Fatalf("iteration %d: supported() = %v, want sorted %v", i, got, want)
+			}
+		}
+	}
+}

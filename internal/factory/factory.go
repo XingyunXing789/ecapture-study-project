@@ -5,6 +5,7 @@ package factory
 
 import (
 	"fmt"
+	"sort"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
 )
@@ -52,11 +53,17 @@ func CreateProbe(probeType ProbeType) (domain.Probe, error) {
 	return ctor()
 }
 
-// SupportedProbes lists registered probe types.
-func SupportedProbes() []ProbeType {
-	names := make([]ProbeType, 0, len(global.constructors))
-	for t := range global.constructors {
+// SupportedProbes lists registered probe types in a deterministic order.
+// Go randomizes map iteration, so an unsorted list would make `ecapture-study
+// list` and the "unknown probe type" error message differ from run to run.
+func SupportedProbes() []ProbeType { return global.supported() }
+
+// supported returns the registry's probe types sorted lexicographically.
+func (r *registry) supported() []ProbeType {
+	names := make([]ProbeType, 0, len(r.constructors))
+	for t := range r.constructors {
 		names = append(names, t)
 	}
+	sort.Slice(names, func(i, j int) bool { return names[i] < names[j] })
 	return names
 }

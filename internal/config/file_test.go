@@ -87,5 +87,47 @@ func TestLoadFileMissingFile(t *testing.T) {
 	}
 }
 
+// An empty or comment-only config file means "no overrides": it must load
+// cleanly and leave the defaults alone instead of failing with EOF.
+func TestLoadFileAcceptsEmptyFile(t *testing.T) {
+	for name, content := range map[string]string{
+		"empty":        "",
+		"comment-only": "# nothing to override here\n",
+	} {
+		f, err := LoadFile(writeTemp(t, content))
+		if err != nil {
+			t.Fatalf("%s: unexpected error: %v", name, err)
+		}
+		cfg := &CommonConfig{OutputFormat: "text", MaxEvents: 7}
+		f.Apply(cfg, func(string) bool { return false })
+		if cfg.OutputFormat != "text" || cfg.MaxEvents != 7 {
+			t.Fatalf("%s: empty file changed the config: %+v", name, cfg)
+		}
+	}
+}
+
+// A second YAML document used to be ignored silently, dropping half of the
+// settings. It must fail loudly instead.
+func TestLoadFileRejectsSecondDocument(t *testing.T) {
+	path := writeTemp(t, "output: json\n---\noutput: csv\n")
+	if _, err := LoadFile(path); err == nil {
+		t.Fatal("expected an error for a multi-document config file")
+	}
+}
+
+// A trailing document marker (or an empty document after it) carries no
+// settings and should not be mistaken for a second document.
+func TestLoadFileAcceptsTrailingDocumentMarker(t *testing.T) {
+	f, err := LoadFile(writeTemp(t, "output: json\n---\n"))
+	if err != nil {
+		t.Fatalf("trailing separator should be accepted: %v", err)
+	}
+	cfg := &CommonConfig{}
+	f.Apply(cfg, func(string) bool { return false })
+	if cfg.OutputFormat != "json" {
+		t.Fatalf("output = %q, want json", cfg.OutputFormat)
+	}
+}
+
 func strPtr(s string) *string { return &s }
 func intPtr(i int) *int       { return &i }

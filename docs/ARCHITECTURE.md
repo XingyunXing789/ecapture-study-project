@@ -21,6 +21,11 @@ no rendering toolchain required:
 | [run-lifecycle.svg](diagrams/run-lifecycle.svg) | The six steps of one run and who cleans up at each step |
 | [dataflow.svg](diagrams/dataflow.svg) | How one kernel event becomes text, JSON, CSV or a pcapng frame |
 | [quality-gates.svg](diagrams/quality-gates.svg) | The five CI gates every change must pass |
+| [config-precedence.svg](diagrams/config-precedence.svg) | Flag > YAML file > default, and why YAML fields are pointers |
+| [validate-revalidate.svg](diagrams/validate-revalidate.svg) | Why `Validate` rebuilds derived fields on every call (stale filter regexp) |
+| [fail-loud.svg](diagrams/fail-loud.svg) | Four settings that used to fail silently, and the explicit contract now |
+| [registry-order.svg](diagrams/registry-order.svg) | Why the probe registry sorts its names instead of trusting map order |
+| [runner-boundary.svg](diagrams/runner-boundary.svg) | `runtime.Runner` as a library: required inputs, optional `Log`, returned errors |
 
 ## The problem this architecture solves
 
@@ -193,6 +198,38 @@ exiting generator. Each initialized run accepts exactly one `Start`; a second
 call returns an error instead of spawning another generator that would close
 the same channel twice. `TestRegisteredProbesCanBeReusedAcrossRuns` enforces
 both properties for every dry-run capable probe.
+
+### Validation is a contract, not a repair
+
+`CommonConfig.Validate` is the single gate between parsed settings and the
+runtime, and it has to hold three properties (see
+[validate-revalidate.svg](diagrams/validate-revalidate.svg) and
+[fail-loud.svg](diagrams/fail-loud.svg)):
+
+1. **No silent fallback.** A value the user typed is either honoured or
+   rejected with an error. A negative `--max-events` used to reach
+   `events.Limit`, where `n <= 0` disables the limit — the capture ran forever
+   while the user believed a limit was set. `Validate` now rejects it; `0`
+   still means unlimited.
+2. **Re-entrant.** `Runner.Run` validates on every run and each probe validates
+   again in `Initialize`, so a `*CommonConfig` can be validated several times.
+   Derived fields (`FilterRe`) are rebuilt from scratch each time; clearing
+   `Filter` also clears the compiled regexp, otherwise a reused config would
+   keep filtering with a pattern it no longer contains.
+3. **Unknown input fails loudly.** `config.LoadFile` rejects unknown keys,
+   rejects a second YAML document (previously ignored, dropping half of the
+   file), and treats an empty or comment-only file as "no overrides" instead of
+   surfacing a raw `EOF`.
+
+The same "no silent failure" rule applies to the library boundary of
+`runtime.Runner` ([runner-boundary.svg](diagrams/runner-boundary.svg)): `Cfg`
+and `Type` are required, `Log` is optional (nil falls back to `io.Discard`
+instead of panicking in `fmt.Fprintf`), and every failure is returned to the
+caller — only `cli/cmd` prints errors and exits.
+
+`factory.SupportedProbes` returns names sorted, never in Go map order
+([registry-order.svg](diagrams/registry-order.svg)), so `list` output and the
+"unknown probe type" error message are stable across runs.
 
 ## The rules are executable
 

@@ -30,6 +30,12 @@ type CommonConfig struct {
 }
 
 // Validate implements domain.Configuration.
+//
+// Validate is deliberately re-entrant: it may run several times on the same
+// struct (Runner validates on every Run, and probes validate again in
+// Initialize). Derived fields are therefore rebuilt from scratch on every
+// call, never merged with state left over from an earlier validation: a
+// cleared Filter must also clear the previously compiled FilterRe.
 func (c *CommonConfig) Validate() error {
 	switch c.OutputFormat {
 	case "text", "json", "csv", "pcapng":
@@ -39,6 +45,13 @@ func (c *CommonConfig) Validate() error {
 		return fmt.Errorf("invalid output format %q: must be text, json, csv or pcapng", c.OutputFormat)
 	}
 
+	// A negative limit used to reach events.Limit, where n <= 0 disables the
+	// limit and the capture silently ran forever. Reject it instead.
+	if c.MaxEvents < 0 {
+		return fmt.Errorf("invalid --max-events %d: must be 0 (unlimited) or a positive number", c.MaxEvents)
+	}
+
+	c.FilterRe = nil
 	if c.Filter != "" {
 		re, err := regexp.Compile(c.Filter)
 		if err != nil {

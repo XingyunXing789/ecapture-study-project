@@ -1,0 +1,64 @@
+<svg width="100%" viewBox="0 0 680 420" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Config precedence: flag &gt; YAML file &gt; default</title>
+<desc>Three sources feed one CommonConfig: an explicit CLI flag wins, then a YAML file key when the field pointer is non-nil, then the default. Worked examples show flag-over-file, file-over-default, and an omitted key leaving the default alone.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12.5px; font-weight: 500; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; fill: var(--node-text-sub); }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="420" fill="#ffffff"/>
+<text class="head" x="40" y="34">One key, three possible sources — the first one that was set wins</text>
+
+<g class="c-blue">
+  <rect class="nb" x="40" y="52" width="190" height="58" rx="8"/>
+  <text class="nt" x="135" y="72" text-anchor="middle" dominant-baseline="central">1 · explicit CLI flag</text>
+  <text class="ns" x="135" y="91" text-anchor="middle" dominant-baseline="central">only if pflag Changed == true</text>
+</g>
+<g class="c-teal">
+  <rect class="nb" x="245" y="52" width="190" height="58" rx="8"/>
+  <text class="nt" x="340" y="72" text-anchor="middle" dominant-baseline="central">2 · YAML file key</text>
+  <text class="ns" x="340" y="91" text-anchor="middle" dominant-baseline="central">only if the field pointer != nil</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="450" y="52" width="190" height="58" rx="8"/>
+  <text class="nt" x="545" y="72" text-anchor="middle" dominant-baseline="central">3 · built-in default</text>
+  <text class="ns" x="545" y="91" text-anchor="middle" dominant-baseline="central">what the flag was registered with</text>
+</g>
+
+<line class="arr" x1="135" y1="110" x2="135" y2="140"/>
+<line class="arr" x1="340" y1="110" x2="340" y2="140"/>
+<line class="arr" x1="545" y1="110" x2="545" y2="140"/>
+
+<g class="c-amber">
+  <rect class="nb" x="40" y="144" width="600" height="54" rx="8"/>
+  <text class="nt" x="340" y="163" text-anchor="middle" dominant-baseline="central">File.Apply(cfg, changed) — pick(name, present) = present &amp;&amp; !changed(name)</text>
+  <text class="ns" x="340" y="183" text-anchor="middle" dominant-baseline="central">a key missing from the file never overwrites a flag or a default</text>
+</g>
+
+<line class="arr" x1="340" y1="198" x2="340" y2="226"/>
+<g class="c-blue">
+  <rect class="nb" x="190" y="230" width="300" height="40" rx="8"/>
+  <text class="nt" x="340" y="250" text-anchor="middle" dominant-baseline="central">CommonConfig → Validate() → Runner.Run</text>
+</g>
+
+<text class="head" x="40" y="304">Worked examples</text>
+<g class="c-gray">
+  <rect class="nb" x="40" y="316" width="600" height="86" rx="8"/>
+  <text class="note" x="54" y="338">--output json  +  file output: csv      → json   (explicit flag beats the file)</text>
+  <text class="note" x="54" y="358">--max-events absent  +  file max-events: 5  → 5   (file beats the default 0)</text>
+  <text class="note" x="54" y="378">--max-events absent  +  key omitted from file → 0   (nil pointer = "not in file")</text>
+  <text class="note" x="54" y="395">pointers matter: YAML `max-events: 0` is a pointer to 0 (explicit), an absent key is nil</text>
+</g>
+</svg>

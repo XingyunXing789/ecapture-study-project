@@ -40,7 +40,12 @@ Visual diagrams (SVG, rendered on GitHub): [layers](docs/diagrams/layers.svg) ·
 [self-registration](docs/diagrams/probe-registration.svg) ·
 [run lifecycle](docs/diagrams/run-lifecycle.svg) ·
 [data flow](docs/diagrams/dataflow.svg) ·
-[CI quality gates](docs/diagrams/quality-gates.svg).
+[CI quality gates](docs/diagrams/quality-gates.svg) ·
+[config precedence](docs/diagrams/config-precedence.svg) ·
+[re-entrant validation](docs/diagrams/validate-revalidate.svg) ·
+[fail-loud contract](docs/diagrams/fail-loud.svg) ·
+[registry order](docs/diagrams/registry-order.svg) ·
+[runner boundary](docs/diagrams/runner-boundary.svg).
 
 ## Phases
 
@@ -78,6 +83,7 @@ Beyond the original plan:
 | Architecture conformance tests: module boundaries enforced in CI | ✅ |
 | eBPF object ↔ Go contract test on Linux CI (C/Go name mismatch caught early) | ✅ |
 | SVG architecture diagrams in `docs/diagrams/` (layers, self-registration, lifecycle, data flow, CI gates) | ✅ |
+| Fail-loud config validation (negative `--max-events`, multi-document YAML, stale filter regexp) and embeddable `runtime.Runner` without a CLI | ✅ |
 
 ## Usage
 

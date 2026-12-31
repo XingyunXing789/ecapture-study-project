@@ -1,0 +1,66 @@
+<svg width="100%" viewBox="0 0 680 380" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Deterministic probe registry: sorted names instead of map order</title>
+<desc>Left: ranging over a Go map yields a different order on every run, so the list command and the unknown-probe error message changed each time. Right: the registry sorts its keys before returning them, giving one stable order that a test checks 100 times.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px; font-weight: 500; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5px; fill: var(--node-text-sub); }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 11px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .div { stroke: #d0d7de; stroke-width: 0.8; stroke-dasharray: 4 4; }
+  </style>
+</defs>
+<rect width="680" height="380" fill="#ffffff"/>
+<text class="head" x="40" y="32">registry.constructors: map[ProbeType]ProbeConstructor</text>
+<line class="div" x1="340" y1="44" x2="340" y2="360"/>
+
+<text class="head" x="40" y="66">Before: range over the map directly</text>
+<g class="c-red">
+  <rect class="nb" x="40" y="78" width="280" height="50" rx="8"/>
+  <text class="nt" x="54" y="97">Go randomizes the starting bucket</text>
+  <text class="ns" x="54" y="114">the same map yields a different slice on every call</text>
+</g>
+<line class="arr" x1="180" y1="128" x2="180" y2="146"/>
+<g class="c-red">
+  <rect class="nb" x="40" y="150" width="280" height="118" rx="8"/>
+  <text class="nt" x="54" y="168">ecapture-study list, run 1 → 2 → 3</text>
+  <text class="mono" x="54" y="188">hello  tls  zsh  bash  mysql  redis  gotls</text>
+  <text class="mono" x="54" y="206">redis  gotls  hello  zsh  bash  tls  mysql</text>
+  <text class="mono" x="54" y="224">bash  mysql  redis  tls  gotls  zsh  hello</text>
+  <text class="ns" x="54" y="246">error text "supported: [...]" differs too</text>
+</g>
+<text class="note" x="40" y="288">Consequences: unstable docs and screenshots, noisy diffs in tests,</text>
+<text class="note" x="40" y="304">and a sorted-list assertion that only passes by luck.</text>
+
+<text class="head" x="360" y="66">After: sort a copy before returning it</text>
+<g class="c-blue">
+  <rect class="nb" x="360" y="78" width="280" height="50" rx="8"/>
+  <text class="nt" x="374" y="97">sorted() copies keys, then sort.Slice</text>
+  <text class="ns" x="374" y="114">SupportedProbes() = global.supported()</text>
+</g>
+<line class="arr" x1="500" y1="128" x2="500" y2="146"/>
+<g class="c-green">
+  <rect class="nb" x="360" y="150" width="280" height="118" rx="8"/>
+  <text class="nt" x="374" y="168">ecapture-study list, run 1 → 2 → 3</text>
+  <text class="mono" x="374" y="190">bash  gotls  hello  mysql  redis  tls  zsh</text>
+  <text class="mono" x="374" y="208">bash  gotls  hello  mysql  redis  tls  zsh</text>
+  <text class="mono" x="374" y="226">bash  gotls  hello  mysql  redis  tls  zsh</text>
+  <text class="ns" x="374" y="246">same order in list, --help and error text</text>
+</g>
+<text class="note" x="360" y="288">Tests: TestSupportedProbesAreSorted calls supported() 100 times</text>
+<text class="note" x="360" y="304">on a private registry (8! orders → the unsorted version fails).</text>
+
+<g class="c-blue">
+  <rect class="nb" x="40" y="326" width="600" height="34" rx="8"/>
+  <text class="note" x="54" y="347">Rule: never expose Go map iteration order through user-visible output — sort at the boundary.</text>
+</g>
+</svg>

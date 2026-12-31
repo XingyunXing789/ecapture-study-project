@@ -27,6 +27,14 @@ type Runner struct {
 // Run wires factory -> probe -> dispatcher -> writers and blocks until the
 // context is cancelled or the event limit is reached.
 func (r *Runner) Run(ctx context.Context) error {
+	// Log is optional: Runner is also meant to be embedded (tests, an HTTP
+	// control plane), where a caller may leave Log nil. A nil io.Writer would
+	// panic in fmt.Fprintf, so fall back to discarding progress output.
+	logw := r.Log
+	if logw == nil {
+		logw = io.Discard
+	}
+
 	// The limit helper forwards events in its own goroutine. Cancel that
 	// goroutine on every exit path, including errors and early cancellation,
 	// so a failed run cannot leave a sender blocked on an abandoned channel.
@@ -89,17 +97,17 @@ func (r *Runner) Run(ctx context.Context) error {
 	// Release them on every exit path, including a dispatcher error, so a
 	// failed run cannot leave eBPF programs or readers behind.
 	defer func() { _ = probe.Stop(context.Background()) }()
-	fmt.Fprintf(r.Log, "[*] probe %q started\n[*] press Ctrl+C to stop\n", probe.Name())
+	fmt.Fprintf(logw, "[*] probe %q started\n[*] press Ctrl+C to stop\n", probe.Name())
 
 	if err := dispatcher.Run(runCtx, events.Limit(runCtx, probe.Events(), r.Cfg.MaxEvents)); err != nil {
 		return err
 	}
 
 	processed, dropped := dispatcher.Stats()
-	fmt.Fprintf(r.Log, "[*] probe %q stopped: %d events, %d filtered out\n",
+	fmt.Fprintf(logw, "[*] probe %q stopped: %d events, %d filtered out\n",
 		probe.Name(), processed, dropped)
 	for _, sc := range dispatcher.TopSources(3) {
-		fmt.Fprintf(r.Log, "    %6d  %s\n", sc.Count, sc.Source)
+		fmt.Fprintf(logw, "    %6d  %s\n", sc.Count, sc.Source)
 	}
 	return nil
 }
