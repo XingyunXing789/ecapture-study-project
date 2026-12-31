@@ -3,6 +3,50 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.21
+
+### Fixed
+- `events.Dispatcher` logged writer `Write` errors to stderr and kept looping,
+  so a full disk or closed output file lost every later event while `Run`
+  returned nil and the CLI exited 0. The first write error now stops the run
+  and is returned; `Close` errors from every writer are joined into the same
+  result with `errors.Join` (all writers are still closed even if one fails).
+  The dispatcher no longer writes to `os.Stderr` itself.
+- `runtime.Runner` discarded probe `Stop` and `Close` errors with `_ =`, so a
+  failed detach on an otherwise clean run still exited 0. Cleanup errors (and a
+  late output-file close error) are now joined with the primary error.
+- `runtime.Runner` opened `--output-file` before `probe.Initialize`; a failed
+  initialization left an empty file behind. Writers now open after a
+  successful `Initialize` and before `Start`.
+- `Runner.Run` panicked on a nil receiver or nil `Cfg` (it is a library type);
+  it now returns `runtime: Runner.Cfg must not be nil`.
+
+### Changed
+- Extracted the probe lifecycle shared by `bash`, `zsh`, `tls`, `mysql` and
+  `redis` into `internal/probe/facade`. The five packages held copied
+  facades (586 lines) that had already drifted (tls buffer 256 vs 128, mutex
+  in only three copies). Each probe now declares a ~27-line `facade.Spec`
+  (`Name`, `Buffer`, `NewImpl(dryRun)`) and keeps only its Event, mock/eBPF
+  implementations and registration.
+- `internal/archtest` now distinguishes a probe module from the shared facade
+  package: probe modules may import `internal/probe/facade`, rule 3's
+  whitelist covers every package under `internal/probe/` (including the facade
+  itself), and `factory` stays reachable only from cli, runtime and probe
+  modules.
+- Six new English SVG diagrams in `docs/diagrams/`: audit-lenses,
+  silent-error-pipeline, resource-order, facade-extraction, copy-drift,
+  fitness-rule-update; README and `docs/ARCHITECTURE.md` link them.
+
+### Tests
+- Dispatcher: write error is returned and stops the run at the first failure;
+  close errors are joined; write + close failures are both reported.
+- Runner: failed `Initialize` creates no output file; `Stop`/`Close` errors are
+  returned; nil `Cfg`/nil runner rejected instead of panicking.
+- Facade: spec validation and full lifecycle; existing runtime contract tests
+  keep covering all seven registered probes.
+- Mutation check: all seven new guards were reverted one at a time and each
+  reverted build failed its matching test.
+
 ## 0.14.20
 
 ### Fixed

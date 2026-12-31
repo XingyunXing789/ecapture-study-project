@@ -1,0 +1,115 @@
+<svg width="100%" viewBox="0 0 680 462" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Extracting the shared probe facade</title>
+<desc>Before: bash, zsh, tls, mysql and redis each carried their own copy of the probe lifecycle, 586 lines in total, already drifted. After: each probe declares a small Spec (name, buffer, NewImpl) and internal/probe/facade implements the lifecycle once.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="462" fill="#ffffff"/>
+<text class="head" x="28" y="26">One lifecycle, five probes: extracting internal/probe/facade</text>
+<text class="note" x="28" y="44">Same behavior for every probe; the lifecycle stops being something each package re-implements by hand.</text>
+
+<g class="c-amber">
+  <rect class="nb" x="28" y="56" width="624" height="138" rx="8"/>
+  <text class="nt" x="42" y="76">BEFORE — five copies of the same state machine (586 lines)</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="42" y="88" width="112" height="66" rx="6"/>
+  <text class="nt" x="98" y="106" text-anchor="middle">bash/probe.go</text>
+  <text class="ns" x="98" y="122" text-anchor="middle">Probe struct + 7 methods</text>
+  <text class="ns" x="98" y="136" text-anchor="middle">buffer 128, no mutex</text>
+  <text class="ns" x="98" y="148" text-anchor="middle">119 lines</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="164" y="88" width="112" height="66" rx="6"/>
+  <text class="nt" x="220" y="106" text-anchor="middle">zsh/probe.go</text>
+  <text class="ns" x="220" y="122" text-anchor="middle">Probe struct + 7 methods</text>
+  <text class="ns" x="220" y="136" text-anchor="middle">buffer 128, no mutex</text>
+  <text class="ns" x="220" y="148" text-anchor="middle">119 lines</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="286" y="88" width="112" height="66" rx="6"/>
+  <text class="nt" x="342" y="106" text-anchor="middle">tls/probe.go</text>
+  <text class="ns" x="342" y="122" text-anchor="middle">Probe struct + 7 methods</text>
+  <text class="ns" x="342" y="136" text-anchor="middle">buffer 256, mutex</text>
+  <text class="ns" x="342" y="148" text-anchor="middle">116 lines</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="408" y="88" width="112" height="66" rx="6"/>
+  <text class="nt" x="464" y="106" text-anchor="middle">mysql/probe.go</text>
+  <text class="ns" x="464" y="122" text-anchor="middle">Probe struct + 7 methods</text>
+  <text class="ns" x="464" y="136" text-anchor="middle">buffer 128, mutex</text>
+  <text class="ns" x="464" y="148" text-anchor="middle">116 lines</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="530" y="88" width="112" height="66" rx="6"/>
+  <text class="nt" x="586" y="106" text-anchor="middle">redis/probe.go</text>
+  <text class="ns" x="586" y="122" text-anchor="middle">Probe struct + 7 methods</text>
+  <text class="ns" x="586" y="136" text-anchor="middle">buffer 128, mutex</text>
+  <text class="ns" x="586" y="148" text-anchor="middle">116 lines</text>
+</g>
+<text class="note" x="42" y="178">Each copy owned: fresh channel per run, cancel old ctx on re-Init, Start guards, nil-safe Stop/Close.</text>
+<text class="note" x="42" y="192">The copies had drifted: buffer 256 only in tls, mutex only in three of five. One fix would need five edits.</text>
+
+<line class="arr" x1="340" y1="200" x2="340" y2="226"/>
+<text class="nt" x="352" y="218">extract invariant, parameterize differences (Spec)</text>
+
+<g class="c-teal">
+  <rect class="nb" x="28" y="232" width="624" height="212" rx="8"/>
+  <text class="nt" x="42" y="252">AFTER — five declarative specs over one facade (290 lines)</text>
+</g>
+<g class="c-blue">
+  <rect class="nb" x="42" y="264" width="112" height="44" rx="6"/>
+  <text class="nt" x="98" y="281" text-anchor="middle">bash spec</text>
+  <text class="ns" x="98" y="297" text-anchor="middle">Name · Buffer · NewImpl</text>
+</g>
+<g class="c-blue">
+  <rect class="nb" x="164" y="264" width="112" height="44" rx="6"/>
+  <text class="nt" x="220" y="281" text-anchor="middle">zsh spec</text>
+  <text class="ns" x="220" y="297" text-anchor="middle">Name · Buffer · NewImpl</text>
+</g>
+<g class="c-blue">
+  <rect class="nb" x="286" y="264" width="112" height="44" rx="6"/>
+  <text class="nt" x="342" y="281" text-anchor="middle">tls spec</text>
+  <text class="ns" x="342" y="297" text-anchor="middle">Buffer: 256 (explicit)</text>
+</g>
+<g class="c-blue">
+  <rect class="nb" x="408" y="264" width="112" height="44" rx="6"/>
+  <text class="nt" x="464" y="281" text-anchor="middle">mysql spec</text>
+  <text class="ns" x="464" y="297" text-anchor="middle">Name · Buffer · NewImpl</text>
+</g>
+<g class="c-blue">
+  <rect class="nb" x="530" y="264" width="112" height="44" rx="6"/>
+  <text class="nt" x="586" y="281" text-anchor="middle">redis spec</text>
+  <text class="ns" x="586" y="297" text-anchor="middle">Name · Buffer · NewImpl</text>
+</g>
+<line class="arr" x1="98" y1="310" x2="98" y2="336"/>
+<line class="arr" x1="220" y1="310" x2="220" y2="336"/>
+<line class="arr" x1="342" y1="310" x2="342" y2="336"/>
+<line class="arr" x1="464" y1="310" x2="464" y2="336"/>
+<line class="arr" x1="586" y1="310" x2="586" y2="336"/>
+
+<g class="c-teal">
+  <rect class="nb" x="42" y="340" width="600" height="58" rx="6"/>
+  <text class="nt" x="56" y="358">internal/probe/facade — type Probe (implements domain.Probe)</text>
+  <text class="ns" x="56" y="374">Initialize: fresh channel · cancel old ctx · pick mock or eBPF via DryRunConfig · Configure</text>
+  <text class="ns" x="56" y="388">Start: not-initialized / already-started guards        Stop · Close · IsRunning · Events · Name</text>
+</g>
+<text class="note" x="42" y="416">Each probe keeps its Event, mockImpl, bpfImpl (Linux) / stub (!Linux), register.go and processFilter alias.</text>
+<text class="note" x="42" y="432">facade.Impl is the seam: four methods from shared lifecycle to per-probe implementation.</text>
+
+<text class="note" x="28" y="456">Line budget: 586 → 139 (specs) + 151 (facade) = 290, and one place to fix the next lifecycle bug.</text>
+</svg>

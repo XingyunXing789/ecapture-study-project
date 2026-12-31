@@ -1,0 +1,71 @@
+<svg width="100%" viewBox="0 0 680 448" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>How the gaps were found: four audit lenses</title>
+<desc>Four questions asked of real call paths: swallowed errors, acquisition order, cleanup contracts and copy drift. Each finding became a failing test, a fix, and a mutation check.</desc>
+<defs>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px; font-weight: 600; fill: var(--node-text); }
+    .q { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-style: italic; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: var(--node-text-sub); }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5px; fill: #57606a; }
+  </style>
+</defs>
+<rect width="680" height="448" fill="#ffffff"/>
+<text class="head" x="28" y="28">Finding the gaps: four lenses, each a question asked of one real call path</text>
+<text class="note" x="28" y="46">No new features this round — every change removes a way the program can misreport what happened.</text>
+
+<g class="c-blue">
+  <rect class="nb" x="28" y="60" width="304" height="146" rx="8"/>
+  <text class="nt" x="42" y="80">1 · Swallowed errors</text>
+  <text class="q" x="42" y="100">If this call fails, who finds out?</text>
+  <text class="ns" x="42" y="120">Found: events/dispatcher.go logged writer Write and</text>
+  <text class="ns" x="42" y="134">Close errors to stderr, then kept going; Run returned nil.</text>
+  <text class="ns" x="42" y="152">Fix: return the error; stop at the first failed write.</text>
+  <text class="ns" x="42" y="170">Proof: TestDispatcherReturnsWriteError (+3 more)</text>
+  <text class="ns" x="42" y="188">Killed mutation: write error ignored again.</text>
+</g>
+
+<g class="c-amber">
+  <rect class="nb" x="348" y="60" width="304" height="146" rx="8"/>
+  <text class="nt" x="362" y="80">2 · Order of acquisition</text>
+  <text class="q" x="362" y="100">What is left behind if this step fails?</text>
+  <text class="ns" x="362" y="120">Found: runner.go opened --output-file before</text>
+  <text class="ns" x="362" y="134">probe.Initialize, so a failed init left an empty file.</text>
+  <text class="ns" x="362" y="152">Fix: open writers only after Initialize succeeds.</text>
+  <text class="ns" x="362" y="170">Proof: TestRunnerInitFailureCreatesNoOutputFile</text>
+  <text class="ns" x="362" y="188">Killed mutation: open the file earlier again.</text>
+</g>
+
+<g class="c-teal">
+  <rect class="nb" x="28" y="218" width="304" height="146" rx="8"/>
+  <text class="nt" x="42" y="238">3 · Cleanup contracts</text>
+  <text class="q" x="42" y="258">Can a clean exit hide a dirty teardown?</text>
+  <text class="ns" x="42" y="278">Found: runner discarded probe.Stop and probe.Close</text>
+  <text class="ns" x="42" y="292">errors with _ =, so a failed detach exited 0.</text>
+  <text class="ns" x="42" y="310">Fix: errors.Join(primary, stop, close, file close).</text>
+  <text class="ns" x="42" y="328">Proof: TestRunnerReturnsCleanupErrors</text>
+  <text class="ns" x="42" y="346">Also: nil Cfg panicked; now returns a named error.</text>
+</g>
+
+<g class="c-gray">
+  <rect class="nb" x="348" y="218" width="304" height="146" rx="8"/>
+  <text class="nt" x="362" y="238">4 · Copy drift</text>
+  <text class="q" x="362" y="258">How many copies of this logic exist?</text>
+  <text class="ns" x="362" y="278">Found: 5 probe.go facades, 586 lines; buffer 128 vs</text>
+  <text class="ns" x="362" y="292">256, mutex in 3 of 5 — the copies had already drifted.</text>
+  <text class="ns" x="362" y="310">Fix: one internal/probe/facade + 5 small specs.</text>
+  <text class="ns" x="362" y="328">Proof: facade_test.go + every runtime contract test.</text>
+  <text class="ns" x="362" y="346">586 lines → 290 lines, one lifecycle implementation.</text>
+</g>
+
+<g class="c-gray">
+  <rect class="nb" x="28" y="378" width="624" height="56" rx="8"/>
+  <text class="note" x="42" y="398">Method: read one call path end-to-end → ask the lens question → write a test that fails on today's code</text>
+  <text class="note" x="42" y="416">→ fix → revert the fix and confirm the test fails. This round: 7 mutations injected, 7 killed.</text>
+</g>
+</svg>

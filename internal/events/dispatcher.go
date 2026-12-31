@@ -5,10 +5,9 @@ package events
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"os"
 	"sort"
-	"sync"
 	"sync/atomic"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
@@ -18,12 +17,14 @@ import (
 // Dispatcher consumes decoded events and pushes them through the
 // encoder -> writers pipeline until the context is cancelled or the
 // event channel closes.
+//
+// A writer failure is returned, never swallowed: losing captured events
+// while exiting with status 0 is the one bug a capture tool cannot afford.
 type Dispatcher struct {
 	encoder output.Encoder
 	writers []output.Writer
 	// matcher, when non-nil, drops events it rejects before encoding.
 	matcher func(domain.Event) bool
-	logMu   sync.Mutex
 	// stats counts processed and filtered events for the exit summary.
 	processed atomic.Uint64
 	dropped   atomic.Uint64
@@ -72,10 +73,11 @@ func (d *Dispatcher) TopSources(n int) []SourceCount {
 	return out
 }
 
-// Run blocks until ctx is cancelled or the channel closes.
-// It returns only when all writers have been closed.
-func (d *Dispatcher) Run(ctx context.Context, ch <-chan domain.Event) error {
-	defer d.closeWriters()
+// Run blocks until ctx is cancelled or the channel closes. It returns only
+// when all writers have been closed. A write error stops the run immediately;
+// close errors are joined with any earlier error so no failure is lost.
+func (d *Dispatcher) Run(ctx context.Context, ch <-chan domain.Event) (err error) {
+	defer func() { err = errors.Join(err, d.closeWriters()) }()
 	for {
 		select {
 		case <-ctx.Done():
@@ -118,24 +120,22 @@ func (d *Dispatcher) dispatch(ev domain.Event) error {
 		d.bySource = make(map[string]uint64)
 	}
 	d.bySource[ev.Source()]++
-	for _, w := range d.writers {
+	for i, w := range d.writers {
 		if err := w.Write(line); err != nil {
-			d.logf("write event: %v", err)
+			return fmt.Errorf("write event to writer %d: %w", i, err)
 		}
 	}
 	return nil
 }
 
-func (d *Dispatcher) closeWriters() {
-	for _, w := range d.writers {
+// closeWriters closes every writer even if an earlier Close failed, and
+// returns all close errors joined together.
+func (d *Dispatcher) closeWriters() error {
+	var errs []error
+	for i, w := range d.writers {
 		if err := w.Close(); err != nil {
-			d.logf("close writer: %v", err)
+			errs = append(errs, fmt.Errorf("close writer %d: %w", i, err))
 		}
 	}
-}
-
-func (d *Dispatcher) logf(format string, args ...any) {
-	d.logMu.Lock()
-	defer d.logMu.Unlock()
-	fmt.Fprintf(os.Stderr, "[dispatcher] "+format+"\n", args...)
+	return errors.Join(errs...)
 }

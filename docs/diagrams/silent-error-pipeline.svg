@@ -1,0 +1,104 @@
+<svg width="100%" viewBox="0 0 680 458" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>A failed write used to disappear</title>
+<desc>Before 0.14.21 a writer error was logged to stderr and the dispatcher kept looping, so Run returned nil and the CLI exited 0 while events were lost. After 0.14.21 the error stops the run, close errors are joined with errors.Join, and the CLI prints the error and exits 1.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .pt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11.5px; font-weight: 600; fill: var(--node-text); }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9.5px; fill: var(--node-text-sub); }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="458" fill="#ffffff"/>
+<text class="head" x="28" y="28">A failed write used to disappear — before and after 0.14.21</text>
+
+<g class="c-red">
+  <rect class="nb" x="28" y="46" width="624" height="164" rx="8"/>
+  <text class="pt" x="42" y="66">BEFORE — the dispatcher logged the error and kept looping</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="42" y="80" width="104" height="46" rx="6"/>
+  <text class="nt" x="94" y="98" text-anchor="middle">event in</text>
+  <text class="ns" x="94" y="114" text-anchor="middle">from probe</text>
+</g>
+<line class="arr" x1="148" y1="103" x2="166" y2="103"/>
+<g class="c-gray">
+  <rect class="nb" x="170" y="80" width="104" height="46" rx="6"/>
+  <text class="nt" x="222" y="98" text-anchor="middle">encoder.Encode</text>
+  <text class="ns" x="222" y="114" text-anchor="middle">returns bytes</text>
+</g>
+<line class="arr" x1="276" y1="103" x2="294" y2="103"/>
+<g class="c-red">
+  <rect class="nb" x="298" y="80" width="104" height="46" rx="6"/>
+  <text class="nt" x="350" y="98" text-anchor="middle">writer.Write</text>
+  <text class="ns" x="350" y="114" text-anchor="middle">returns error</text>
+</g>
+<line class="arr" x1="404" y1="103" x2="422" y2="103"/>
+<g class="c-red">
+  <rect class="nb" x="426" y="80" width="104" height="46" rx="6"/>
+  <text class="nt" x="478" y="98" text-anchor="middle">log to stderr</text>
+  <text class="ns" x="478" y="114" text-anchor="middle">keep looping</text>
+</g>
+<line class="arr" x1="532" y1="103" x2="550" y2="103"/>
+<g class="c-gray">
+  <rect class="nb" x="554" y="80" width="84" height="46" rx="6"/>
+  <text class="nt" x="596" y="98" text-anchor="middle">Run() = nil</text>
+  <text class="ns" x="596" y="114" text-anchor="middle">CLI exits 0</text>
+</g>
+<text class="note" x="42" y="150">Every later event fails the same way. The channel closes, the dispatcher returns nil, the runner returns nil.</text>
+<text class="note" x="42" y="166">What the user sees: exit code 0 and a silently truncated output file.</text>
+<text class="note" x="42" y="182">What was lost: every event from the first failed write onward — disk full, closed pipe, revoked handle.</text>
+<text class="note" x="42" y="198">None of it was visible in the exit status.</text>
+
+<g class="c-teal">
+  <rect class="nb" x="28" y="222" width="624" height="176" rx="8"/>
+  <text class="pt" x="42" y="242">AFTER — the error travels back to the caller and joins the cleanup errors</text>
+</g>
+<g class="c-red">
+  <rect class="nb" x="42" y="256" width="104" height="46" rx="6"/>
+  <text class="nt" x="94" y="274" text-anchor="middle">writer.Write</text>
+  <text class="ns" x="94" y="290" text-anchor="middle">fails: boom</text>
+</g>
+<line class="arr" x1="148" y1="279" x2="166" y2="279"/>
+<g class="c-teal">
+  <rect class="nb" x="170" y="256" width="104" height="46" rx="6"/>
+  <text class="nt" x="222" y="274" text-anchor="middle">dispatch returns</text>
+  <text class="ns" x="222" y="290" text-anchor="middle">write event: boom</text>
+</g>
+<line class="arr" x1="276" y1="279" x2="294" y2="279"/>
+<g class="c-teal">
+  <rect class="nb" x="298" y="256" width="104" height="46" rx="6"/>
+  <text class="nt" x="350" y="274" text-anchor="middle">Run stops</text>
+  <text class="ns" x="350" y="290" text-anchor="middle">defer closeWriters</text>
+</g>
+<line class="arr" x1="404" y1="279" x2="422" y2="279"/>
+<g class="c-teal">
+  <rect class="nb" x="426" y="256" width="104" height="46" rx="6"/>
+  <text class="nt" x="478" y="274" text-anchor="middle">Runner defers</text>
+  <text class="ns" x="478" y="290" text-anchor="middle">Stop · Close joined</text>
+</g>
+<line class="arr" x1="532" y1="279" x2="550" y2="279"/>
+<g class="c-gray">
+  <rect class="nb" x="554" y="256" width="84" height="46" rx="6"/>
+  <text class="nt" x="596" y="274" text-anchor="middle">CLI prints</text>
+  <text class="ns" x="596" y="290" text-anchor="middle">Error: ... exit 1</text>
+</g>
+<text class="note" x="42" y="326">errors.Join keeps every failure: write error + close writer 1 + stop probe + close probe + close file.</text>
+<text class="note" x="42" y="344">closeWriters closes every writer even when an earlier Close fails: one bad sink cannot leak the others.</text>
+<text class="note" x="42" y="362">The dispatcher no longer writes to os.Stderr at all: a library returns errors, only cli/cmd prints them.</text>
+<text class="note" x="42" y="380">Tests: write error surfaces · stops at first failed write · close errors joined · write + close joined.</text>
+
+<g class="c-gray">
+  <rect class="nb" x="28" y="412" width="624" height="34" rx="8"/>
+  <text class="note" x="42" y="433">Invariant: a capture tool must never trade data loss for a green exit code.</text>
+</g>
+</svg>

@@ -1,0 +1,92 @@
+<svg width="100%" viewBox="0 0 680 444" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Updating the fitness functions for the shared facade</title>
+<desc>Adding internal/probe/facade changes the dependency rules: facade is infrastructure under internal/probe, probes may import it, and rule 3 checks every package in the probe tree including the facade itself. The factory remains reachable only by cli, runtime and probe modules.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9.5px; fill: var(--node-text-sub); }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #8c959f; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="444" fill="#ffffff"/>
+<text class="head" x="28" y="26">When a shared facade arrives, the fitness functions must learn its name</text>
+<text class="note" x="28" y="44">A new package under internal/probe/ must be classified on purpose: infrastructure, or a hidden module?</text>
+
+<g class="c-blue">
+  <rect class="nb" x="28" y="62" width="160" height="42" rx="7"/>
+  <text class="nt" x="108" y="80" text-anchor="middle">probe modules</text>
+  <text class="ns" x="108" y="95" text-anchor="middle">bash · zsh · tls · mysql · redis</text>
+</g>
+<line class="arr" x1="108" y1="104" x2="108" y2="158"/>
+<text class="ns" x="116" y="136">may import</text>
+
+<g class="c-teal">
+  <rect class="nb" x="28" y="162" width="160" height="50" rx="7"/>
+  <text class="nt" x="108" y="181" text-anchor="middle">internal/probe/facade</text>
+  <text class="ns" x="108" y="196" text-anchor="middle">shared lifecycle · infrastructure</text>
+</g>
+<line class="arr" x1="108" y1="212" x2="108" y2="268"/>
+<text class="ns" x="116" y="246">imports only domain</text>
+
+<g class="c-gray">
+  <rect class="nb" x="28" y="272" width="160" height="38" rx="7"/>
+  <text class="nt" x="108" y="295" text-anchor="middle">internal/domain</text>
+</g>
+
+<g class="c-gray">
+  <rect class="nb" x="206" y="62" width="92" height="42" rx="7"/>
+  <text class="nt" x="252" y="80" text-anchor="middle">factory</text>
+  <text class="ns" x="252" y="95" text-anchor="middle">register only</text>
+</g>
+<line class="arr" x1="190" y1="84" x2="202" y2="84"/>
+
+<g class="c-gray">
+  <rect class="nb" x="206" y="164" width="92" height="46" rx="7"/>
+  <text class="nt" x="252" y="182" text-anchor="middle">ebpfutil</text>
+  <text class="ns" x="252" y="196" text-anchor="middle">kernel filter map</text>
+</g>
+<path class="arrd" d="M190 96 L198 96 L198 187 L202 187"/>
+
+<g class="c-amber">
+  <rect class="nb" x="316" y="58" width="336" height="72" rx="7"/>
+  <text class="nt" x="330" y="77">Rule 2 · probes never import sibling probes</text>
+  <text class="note" x="330" y="94">Before: every internal/probe/* import counted as a sibling.</text>
+  <text class="note" x="330" y="108">After: facade is infrastructure, not a module — isProbe()</text>
+  <text class="note" x="330" y="122">excludes it; isProbeTree() still matches the whole tree.</text>
+</g>
+<g class="c-amber">
+  <rect class="nb" x="316" y="140" width="336" height="86" rx="7"/>
+  <text class="nt" x="330" y="159">Rule 3 · probe import whitelist</text>
+  <text class="note" x="330" y="176">Before: domain, factory, ebpfutil.</text>
+  <text class="note" x="330" y="190">After: + internal/probe/facade. The check now covers every</text>
+  <text class="note" x="330" y="204">package in the probe tree, including facade itself — the</text>
+  <text class="note" x="330" y="218">shared package cannot reach for runtime, output or cli.</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="316" y="236" width="336" height="74" rx="7"/>
+  <text class="nt" x="330" y="255">Rule 5 · factory importers stay registration points</text>
+  <text class="note" x="330" y="272">Unchanged: cli, runtime and probe modules only.</text>
+  <text class="note" x="330" y="286">facade is not on the list, so the shared lifecycle cannot</text>
+  <text class="note" x="330" y="300">construct probes or read the registry behind Runner's back.</text>
+</g>
+
+<g class="c-gray">
+  <rect class="nb" x="28" y="326" width="624" height="60" rx="7"/>
+  <text class="note" x="42" y="346">Legend: solid = allowed import, dashed = module-only. The facade never depends on factory, runtime, output or cli.</text>
+  <text class="note" x="42" y="362">Not prose: the probe-whitelist and factory-importer archtests run on</text>
+  <text class="note" x="42" y="376">GOOS=linux go list on every platform, so bpf_linux.go imports are covered even on a Windows laptop.</text>
+</g>
+<text class="note" x="28" y="412">If the facade imported a high-level package, the archtest would fail and name the offending import.</text>
+<text class="note" x="28" y="428">The build rejects it, not a reviewer's memory — boundaries are described and maintained by the same rules.</text>
+</svg>

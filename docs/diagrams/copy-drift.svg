@@ -1,0 +1,93 @@
+<svg width="100%" viewBox="0 0 680 382" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Copy drift across five probe facades</title>
+<desc>Comparison matrix of the five probe.go facade copies before extraction. All rows agree on the lifecycle, but tls used a 256-event channel and only tls, mysql and redis carried a mutex: differences nobody chose, which is drift.</desc>
+<defs>
+  <style>
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+  </style>
+</defs>
+<rect width="680" height="382" fill="#ffffff"/>
+<text class="head" x="28" y="26">Why five copies were a bug waiting to happen</text>
+<text class="note" x="28" y="44">Matrix of the five probe.go facades just before extraction: one state machine, copied five times.</text>
+
+<g class="c-gray">
+  <rect class="nb" x="28" y="56" width="624" height="28" rx="4"/>
+  <text class="th" x="38" y="74">probe</text>
+  <text class="th" x="112" y="74">lines</text>
+  <text class="th" x="170" y="74">Events buffer</text>
+  <text class="th" x="262" y="74">sync.Mutex</text>
+  <text class="th" x="346" y="74">re-Init cancels old ctx</text>
+  <text class="th" x="474" y="74">second Start rejected</text>
+  <text class="th" x="578" y="74">dry-run</text>
+</g>
+
+<g class="c-gray">
+  <rect class="nb" x="28" y="88" width="624" height="28" rx="4"/>
+  <text class="cell" x="38" y="106">bash/probe.go</text>
+  <text class="cell" x="112" y="106">119</text>
+  <text class="cell" x="170" y="106">128</text>
+  <text class="cell" x="262" y="106">no</text>
+  <text class="cell" x="346" y="106">yes</text>
+  <text class="cell" x="474" y="106">yes</text>
+  <text class="cell" x="578" y="106">yes</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="28" y="120" width="624" height="28" rx="4"/>
+  <text class="cell" x="38" y="138">zsh/probe.go</text>
+  <text class="cell" x="112" y="138">119</text>
+  <text class="cell" x="170" y="138">128</text>
+  <text class="cell" x="262" y="138">no</text>
+  <text class="cell" x="346" y="138">yes</text>
+  <text class="cell" x="474" y="138">yes</text>
+  <text class="cell" x="578" y="138">yes</text>
+</g>
+<g class="c-amber">
+  <rect class="nb" x="28" y="152" width="624" height="28" rx="4"/>
+  <text class="cell" x="38" y="170">tls/probe.go</text>
+  <text class="cell" x="112" y="170">116</text>
+  <text class="cell" x="170" y="170">256  ← drift</text>
+  <text class="cell" x="262" y="170">yes</text>
+  <text class="cell" x="346" y="170">yes</text>
+  <text class="cell" x="474" y="170">yes</text>
+  <text class="cell" x="578" y="170">yes</text>
+</g>
+<g class="c-amber">
+  <rect class="nb" x="28" y="184" width="624" height="28" rx="4"/>
+  <text class="cell" x="38" y="202">mysql/probe.go</text>
+  <text class="cell" x="112" y="202">116</text>
+  <text class="cell" x="170" y="202">128</text>
+  <text class="cell" x="262" y="202">yes</text>
+  <text class="cell" x="346" y="202">yes</text>
+  <text class="cell" x="474" y="202">yes</text>
+  <text class="cell" x="578" y="202">yes</text>
+</g>
+<g class="c-amber">
+  <rect class="nb" x="28" y="216" width="624" height="28" rx="4"/>
+  <text class="cell" x="38" y="234">redis/probe.go</text>
+  <text class="cell" x="112" y="234">116</text>
+  <text class="cell" x="170" y="234">128</text>
+  <text class="cell" x="262" y="234">yes</text>
+  <text class="cell" x="346" y="234">yes</text>
+  <text class="cell" x="474" y="234">yes</text>
+  <text class="cell" x="578" y="234">yes</text>
+</g>
+
+<g class="c-amber">
+  <rect class="nb" x="28" y="256" width="624" height="44" rx="6"/>
+  <text class="note" x="42" y="274">Amber: drift nobody decided — tls used 256 for no reason; three copies carried a mutex used only by IsRunning.</text>
+  <text class="note" x="42" y="290">No bug surfaced yet — the danger is the next fix: five edits, and the sixth probe copies whichever file is open.</text>
+</g>
+<g class="c-teal">
+  <rect class="nb" x="28" y="310" width="624" height="56" rx="6"/>
+  <text class="note" x="42" y="330">After extraction: differences become explicit Spec values (tls Buffer: 256); one lifecycle implementation.</text>
+  <text class="note" x="42" y="346">The reuse and uninitialized-lifecycle contract tests still run against all seven</text>
+  <text class="note" x="42" y="360">registered probes, so the shared facade cannot quietly weaken any probe's contract.</text>
+</g>
+</svg>

@@ -7,6 +7,7 @@ package runtime
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 
@@ -26,7 +27,13 @@ type Runner struct {
 
 // Run wires factory -> probe -> dispatcher -> writers and blocks until the
 // context is cancelled or the event limit is reached.
-func (r *Runner) Run(ctx context.Context) error {
+//
+// Errors returned here are joined, never dropped: the primary failure plus any
+// cleanup failure (probe Stop/Close, output file Close) all reach the caller.
+func (r *Runner) Run(ctx context.Context) (err error) {
+	if r == nil || r.Cfg == nil {
+		return fmt.Errorf("runtime: Runner.Cfg must not be nil")
+	}
 	// Log is optional: Runner is also meant to be embedded (tests, an HTTP
 	// control plane), where a caller may leave Log nil. A nil io.Writer would
 	// panic in fmt.Fprintf, so fall back to discarding progress output.
@@ -57,16 +64,38 @@ func (r *Runner) Run(ctx context.Context) error {
 		return err
 	}
 
+	// Initialize before opening --output-file. A probe that fails to prepare
+	// (missing eBPF object, no permission, ...) must not leave an empty file
+	// behind: no output resource exists until the probe is ready to run.
+	if err := probe.Initialize(runCtx, r.Cfg); err != nil {
+		return err
+	}
+	// Initialize may already acquire resources (loaded objects, opened maps).
+	// Register Close before Start so every later exit releases them, even
+	// when Start fails. Defers run last-in-first-out, so the Stop defer
+	// registered below still executes before Close.
+	defer func() {
+		if cerr := probe.Close(); cerr != nil {
+			err = errors.Join(err, fmt.Errorf("close probe: %w", cerr))
+		}
+	}()
+
 	var writers []output.Writer
 	if r.Cfg.OutputFile != "" {
-		fw, err := output.NewFileWriter(r.Cfg.OutputFile)
-		if err != nil {
-			return err
+		fw, ferr := output.NewFileWriter(r.Cfg.OutputFile)
+		if ferr != nil {
+			return ferr
 		}
-		// The dispatcher closes its writers on normal exit, but an error
-		// before or during dispatcher.Run would leak this file handle.
-		// FileWriter.Close is idempotent, so the two closes are safe.
-		defer func() { _ = fw.Close() }()
+		// The dispatcher closes its writers on every exit, but an error
+		// before dispatcher.Run (for example a failed Start) would leak this
+		// file handle. FileWriter.Close is idempotent, so the second close
+		// (from the dispatcher) returns nil and this defer reports any close
+		// error from the early-exit path.
+		defer func() {
+			if cerr := fw.Close(); cerr != nil {
+				err = errors.Join(err, fmt.Errorf("close output file: %w", cerr))
+			}
+		}()
 		writers = append(writers, fw)
 	}
 	writers = append(writers, output.NewStdoutWriter())
@@ -81,22 +110,17 @@ func (r *Runner) Run(ctx context.Context) error {
 		})
 	}
 
-	if err := probe.Initialize(runCtx, r.Cfg); err != nil {
-		return err
-	}
-	// Initialize may already acquire resources (loaded objects, opened maps).
-	// Register Close before Start so every later exit releases them, even
-	// when Start fails. Defers run last-in-first-out, so the Stop defer
-	// registered below still executes before Close.
-	defer func() { _ = probe.Close() }()
-
 	if err := probe.Start(runCtx); err != nil {
 		return err
 	}
 	// A started probe owns resources (attached programs, ringbuf readers).
 	// Release them on every exit path, including a dispatcher error, so a
 	// failed run cannot leave eBPF programs or readers behind.
-	defer func() { _ = probe.Stop(context.Background()) }()
+	defer func() {
+		if serr := probe.Stop(context.Background()); serr != nil {
+			err = errors.Join(err, fmt.Errorf("stop probe: %w", serr))
+		}
+	}()
 	fmt.Fprintf(logw, "[*] probe %q started\n[*] press Ctrl+C to stop\n", probe.Name())
 
 	if err := dispatcher.Run(runCtx, events.Limit(runCtx, probe.Events(), r.Cfg.MaxEvents)); err != nil {

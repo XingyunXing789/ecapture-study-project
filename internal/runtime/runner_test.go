@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -284,5 +285,123 @@ func TestRunnerClosesOutputFileWhenStartFails(t *testing.T) {
 	}
 	if err := os.Remove(out); err != nil {
 		t.Fatalf("output file handle was not released after Start failed: %v", err)
+	}
+}
+
+// A nil Cfg used to panic inside Run (nil pointer dereference on
+// r.Cfg.Validate). Runner is a library type, so a missing required input must
+// be returned as an error, not crash the host process.
+func TestRunnerRejectsNilConfig(t *testing.T) {
+	var nilRunner *Runner
+	if err := nilRunner.Run(context.Background()); err == nil {
+		t.Error("Run on a nil *Runner should return an error")
+	}
+	r := &Runner{Type: factory.ProbeTypeBash, Log: io.Discard}
+	if err := r.Run(context.Background()); err == nil {
+		t.Error("Run with a nil Cfg should return an error")
+	}
+}
+
+// initFailProbeType is registered only by this test file so the runner can be
+// driven with a probe whose Initialize fails.
+const initFailProbeType factory.ProbeType = "runtime-init-fail-test"
+
+var (
+	errProbeInit  = errors.New("simulated Initialize failure")
+	initFailClose atomic.Bool
+)
+
+func init() {
+	ctor := func() (domain.Probe, error) { return &initFailProbe{}, nil }
+	if err := factory.RegisterProbe(initFailProbeType, ctor); err != nil {
+		panic(err)
+	}
+}
+
+type initFailProbe struct{}
+
+func (p *initFailProbe) Name() string { return "init-fail-test" }
+func (p *initFailProbe) Initialize(context.Context, domain.Configuration) error {
+	return errProbeInit
+}
+func (p *initFailProbe) Start(context.Context) error { return nil }
+func (p *initFailProbe) Events() <-chan domain.Event {
+	ch := make(chan domain.Event)
+	close(ch)
+	return ch
+}
+func (p *initFailProbe) Stop(context.Context) error { return nil }
+func (p *initFailProbe) Close() error {
+	initFailClose.Store(true)
+	return nil
+}
+func (p *initFailProbe) IsRunning() bool { return false }
+
+// Validate is not the only gate before a resource exists. A probe whose
+// Initialize fails must not leave an empty --output-file behind, because the
+// runner used to open the file before calling Initialize.
+func TestRunnerInitFailureCreatesNoOutputFile(t *testing.T) {
+	initFailClose.Store(false)
+	out := filepath.Join(t.TempDir(), "events.log")
+	cfg := &config.CommonConfig{OutputFormat: "text", OutputFile: out}
+	r := &Runner{Cfg: cfg, Type: initFailProbeType, Log: io.Discard}
+
+	err := r.Run(context.Background())
+	if !errors.Is(err, errProbeInit) {
+		t.Fatalf("Run error = %v, want %v", err, errProbeInit)
+	}
+	if _, statErr := os.Stat(out); !os.IsNotExist(statErr) {
+		t.Fatalf("Initialize failure left output file %s behind (stat err = %v)", out, statErr)
+	}
+	if initFailClose.Load() {
+		t.Error("probe.Close was called even though Initialize never succeeded")
+	}
+}
+
+// cleanupErrProbeType is registered only by this test file so the runner can
+// be driven with a probe whose Stop and Close both fail.
+const cleanupErrProbeType factory.ProbeType = "runtime-cleanup-error-test"
+
+var (
+	errProbeStop  = errors.New("simulated Stop failure")
+	errProbeClose = errors.New("simulated Close failure")
+)
+
+func init() {
+	ctor := func() (domain.Probe, error) { return &cleanupErrProbe{}, nil }
+	if err := factory.RegisterProbe(cleanupErrProbeType, ctor); err != nil {
+		panic(err)
+	}
+}
+
+type cleanupErrProbe struct{}
+
+func (p *cleanupErrProbe) Name() string { return "cleanup-err-test" }
+func (p *cleanupErrProbe) Initialize(context.Context, domain.Configuration) error {
+	return nil
+}
+func (p *cleanupErrProbe) Start(context.Context) error { return nil }
+func (p *cleanupErrProbe) Events() <-chan domain.Event {
+	ch := make(chan domain.Event)
+	close(ch)
+	return ch
+}
+func (p *cleanupErrProbe) Stop(context.Context) error { return errProbeStop }
+func (p *cleanupErrProbe) Close() error               { return errProbeClose }
+func (p *cleanupErrProbe) IsRunning() bool            { return false }
+
+// Cleanup errors used to be discarded with `_ = probe.Stop(...)`: a normal
+// run reported success even when detaching failed. Stop and Close errors must
+// be joined into the returned error.
+func TestRunnerReturnsCleanupErrors(t *testing.T) {
+	cfg := &config.CommonConfig{OutputFormat: "text"}
+	r := &Runner{Cfg: cfg, Type: cleanupErrProbeType, Log: io.Discard}
+
+	err := r.Run(context.Background())
+	if !errors.Is(err, errProbeStop) {
+		t.Errorf("Run error = %v, want it to wrap %v", err, errProbeStop)
+	}
+	if !errors.Is(err, errProbeClose) {
+		t.Errorf("Run error = %v, want it to wrap %v", err, errProbeClose)
 	}
 }

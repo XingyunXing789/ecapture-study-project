@@ -2,6 +2,7 @@ package events
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -107,6 +108,103 @@ func (e *srcEvent) Time() time.Time        { return time.Unix(0, 0) }
 func (e *srcEvent) Source() string         { return e.src }
 func (e *srcEvent) String() string         { return e.src }
 func (e *srcEvent) Fields() map[string]any { return map[string]any{"src": e.src} }
+
+var errBoom = errors.New("boom")
+
+type failingWriter struct {
+	writeErr error
+	closeErr error
+	closed   bool
+}
+
+func (w *failingWriter) Write([]byte) error { return w.writeErr }
+func (w *failingWriter) Close() error {
+	w.closed = true
+	return w.closeErr
+}
+
+// A failing writer used to be logged to stderr and ignored: every captured
+// event was lost while Run returned nil and the CLI exited 0. The error must
+// reach the caller, and the writers must still be closed.
+func TestDispatcherReturnsWriteError(t *testing.T) {
+	bad := &failingWriter{writeErr: errBoom}
+	d, err := NewDispatcher(output.TextEncoder{}, bad)
+	if err != nil {
+		t.Fatalf("new dispatcher: %v", err)
+	}
+	ch := make(chan domain.Event, 1)
+	ch <- &chanEvent{}
+	close(ch)
+
+	err = d.Run(context.Background(), ch)
+	if !errors.Is(err, errBoom) {
+		t.Fatalf("Run error = %v, want it to wrap %v", err, errBoom)
+	}
+	if !strings.Contains(err.Error(), "write event") {
+		t.Errorf("error should name the failing stage: %v", err)
+	}
+	if !bad.closed {
+		t.Error("writer was not closed after a write error")
+	}
+}
+
+// A write error must stop the run instead of being reported once per event.
+func TestDispatcherStopsAfterFirstWriteError(t *testing.T) {
+	bad := &failingWriter{writeErr: errBoom}
+	d, _ := NewDispatcher(output.TextEncoder{}, bad)
+	ch := make(chan domain.Event, 3)
+	ch <- &chanEvent{}
+	ch <- &chanEvent{}
+	ch <- &chanEvent{}
+	close(ch)
+
+	if err := d.Run(context.Background(), ch); !errors.Is(err, errBoom) {
+		t.Fatalf("Run error = %v, want %v", err, errBoom)
+	}
+	processed, _ := d.Stats()
+	if processed != 1 {
+		t.Fatalf("processed = %d, want 1 (run must stop at the first write error)", processed)
+	}
+}
+
+// Close errors (for example a failed flush) were also swallowed. They must be
+// returned, and every writer must still be closed even if one fails.
+func TestDispatcherReturnsCloseErrors(t *testing.T) {
+	first := &failingWriter{closeErr: errBoom}
+	second := &failingWriter{closeErr: errors.New("second failure")}
+	d, _ := NewDispatcher(output.TextEncoder{}, first, second)
+	ch := make(chan domain.Event, 1)
+	ch <- &chanEvent{}
+	close(ch)
+
+	err := d.Run(context.Background(), ch)
+	if !errors.Is(err, errBoom) {
+		t.Fatalf("Run error = %v, want it to wrap %v", err, errBoom)
+	}
+	if !strings.Contains(err.Error(), "close writer") || !strings.Contains(err.Error(), "second failure") {
+		t.Fatalf("Run error should join both close failures: %v", err)
+	}
+	if !first.closed || !second.closed {
+		t.Error("every writer must be closed even when an earlier Close failed")
+	}
+}
+
+// When a write fails and a later Close also fails, both errors are reported.
+func TestDispatcherJoinsWriteAndCloseErrors(t *testing.T) {
+	bad := &failingWriter{writeErr: errBoom, closeErr: errors.New("close failed")}
+	d, _ := NewDispatcher(output.TextEncoder{}, bad)
+	ch := make(chan domain.Event, 1)
+	ch <- &chanEvent{}
+	close(ch)
+
+	err := d.Run(context.Background(), ch)
+	if !errors.Is(err, errBoom) {
+		t.Fatalf("Run error = %v, want it to wrap %v", err, errBoom)
+	}
+	if !strings.Contains(err.Error(), "close failed") {
+		t.Fatalf("Run error should include the close failure: %v", err)
+	}
+}
 
 func TestDispatcherMatcherFiltersAndCounts(t *testing.T) {
 	w := &sinkWriter{}

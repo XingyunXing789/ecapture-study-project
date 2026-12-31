@@ -45,7 +45,13 @@ Visual diagrams (SVG, rendered on GitHub): [layers](docs/diagrams/layers.svg) ·
 [re-entrant validation](docs/diagrams/validate-revalidate.svg) ·
 [fail-loud contract](docs/diagrams/fail-loud.svg) ·
 [registry order](docs/diagrams/registry-order.svg) ·
-[runner boundary](docs/diagrams/runner-boundary.svg).
+[runner boundary](docs/diagrams/runner-boundary.svg) ·
+[audit lenses](docs/diagrams/audit-lenses.svg) ·
+[silent error pipeline](docs/diagrams/silent-error-pipeline.svg) ·
+[resource order](docs/diagrams/resource-order.svg) ·
+[facade extraction](docs/diagrams/facade-extraction.svg) ·
+[copy drift](docs/diagrams/copy-drift.svg) ·
+[fitness rule update](docs/diagrams/fitness-rule-update.svg).
 
 ## Phases
 
@@ -84,6 +90,8 @@ Beyond the original plan:
 | eBPF object ↔ Go contract test on Linux CI (C/Go name mismatch caught early) | ✅ |
 | SVG architecture diagrams in `docs/diagrams/` (layers, self-registration, lifecycle, data flow, CI gates) | ✅ |
 | Fail-loud config validation (negative `--max-events`, multi-document YAML, stale filter regexp) and embeddable `runtime.Runner` without a CLI | ✅ |
+| Output-writer errors and probe Stop/Close errors returned (no silent data loss, non-zero exit on failure) | ✅ |
+| Shared probe facade (`internal/probe/facade`): five copy-pasted lifecycles replaced by one implementation + five specs | ✅ |
 
 ## Usage
 

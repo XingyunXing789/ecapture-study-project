@@ -26,6 +26,12 @@ no rendering toolchain required:
 | [fail-loud.svg](diagrams/fail-loud.svg) | Four settings that used to fail silently, and the explicit contract now |
 | [registry-order.svg](diagrams/registry-order.svg) | Why the probe registry sorts its names instead of trusting map order |
 | [runner-boundary.svg](diagrams/runner-boundary.svg) | `runtime.Runner` as a library: required inputs, optional `Log`, returned errors |
+| [audit-lenses.svg](diagrams/audit-lenses.svg) | How the 0.14.21 gaps were found: four questions asked of real call paths |
+| [silent-error-pipeline.svg](diagrams/silent-error-pipeline.svg) | A failed write before/after: logged and ignored vs returned and joined |
+| [resource-order.svg](diagrams/resource-order.svg) | Acquire in dependency order, release in reverse; why the output file moved after `Initialize` |
+| [facade-extraction.svg](diagrams/facade-extraction.svg) | Five copied probe lifecycles replaced by one `internal/probe/facade` plus five specs |
+| [copy-drift.svg](diagrams/copy-drift.svg) | The drift matrix that proved the five copies were already diverging |
+| [fitness-rule-update.svg](diagrams/fitness-rule-update.svg) | How `internal/archtest` classifies the shared facade against the dependency rules |
 
 ## The problem this architecture solves
 
@@ -49,7 +55,8 @@ The fix is a single rule: **the framework knows contracts, not modules.**
 | `cli/cmd` | parse flags, build config, hand over to Runner | `config`, `factory`, `runtime`, blank imports of `probe/*` |
 | `internal/runtime` | the capture lifecycle: wire probe → dispatcher → writers, run until done | `config`, `domain`, `events`, `factory`, `output` |
 | `internal/factory` | probe registry (name → constructor) | `domain` |
-| `internal/probe/*` | one capture module per package: eBPF attach, decode into `domain.Event` | `domain`, `factory` (registration only), `ebpfutil` (eBPF support) |
+| `internal/probe/*` | one capture module per package: eBPF attach, decode into `domain.Event` | `domain`, `factory` (registration only), `ebpfutil` (eBPF support), `probe/facade` |
+| `internal/probe/facade` | shared probe lifecycle used by bash, zsh, tls, mysql, redis | `domain` only |
 | `internal/events` | dispatcher: pulls events, applies the regex matcher, fans out to writers | `domain`, `output` |
 | `internal/output` | encoders (text/json/csv/pcapng) and writers (stdout/file) | `domain` |
 | `internal/config` | validated settings, YAML loading, flag > file > default precedence | — |
@@ -187,7 +194,9 @@ instance while `Stop`, `Close` and `IsRunning` must be safe before
 (`bash`, `zsh`, `tls`, `mysql`, `redis`) release a previous probe context when
 re-initialized so callers can reuse an instance without leaking contexts.
 `TestRegisteredProbesHonorUninitializedLifecycle` in `internal/runtime`
-enforces this contract against all production probes.
+enforces this contract against all production probes; since 0.14.21 the
+shared `internal/probe/facade` is the single implementation behind the
+`bash`, `zsh`, `tls`, `mysql` and `redis` facades.
 
 A probe instance is also reusable across runs: `Initialize` allocates a fresh
 `Events()` channel for every run, because the generator closes the channel it
@@ -227,6 +236,49 @@ and `Type` are required, `Log` is optional (nil falls back to `io.Discard`
 instead of panicking in `fmt.Fprintf`), and every failure is returned to the
 caller — only `cli/cmd` prints errors and exits.
 
+Since 0.14.21 that rule covers the output pipeline and teardown as well
+([audit-lenses.svg](diagrams/audit-lenses.svg),
+[silent-error-pipeline.svg](diagrams/silent-error-pipeline.svg)):
+
+- **Writer errors are never swallowed.** `events.Dispatcher` used to log a
+  failed `Write` to stderr and keep looping, so a full disk or closed file lost
+  every later event while `Run` returned nil and the CLI exited 0. Now the
+  first write error stops the run and is returned; `closeWriters` closes every
+  writer even if an earlier `Close` fails, and `errors.Join` attaches those
+  failures to the run error. The dispatcher no longer writes to `os.Stderr`
+  itself.
+- **Cleanup errors are part of the result.** `Runner.Run` used to discard
+  `probe.Stop` and `probe.Close` errors with `_ =`. It now joins them (plus a
+  late output-file close failure) with the primary error, so a failed detach
+  after an otherwise clean capture exits non-zero.
+- **Artifacts appear only after the step they depend on succeeded.** The
+  output file used to be opened before `probe.Initialize`, so a failed
+  initialization left an empty `events.log` behind. Writers now open after a
+  successful `Initialize` and before `Start`
+  ([resource-order.svg](diagrams/resource-order.svg)).
+- **A nil `Cfg` is an error, not a panic.** `Runner.Run` returns
+  `runtime: Runner.Cfg must not be nil` for a nil runner or nil configuration.
+
+### One lifecycle, five probes
+
+`bash`, `zsh`, `tls`, `mysql` and `redis` share the same mock/eBPF shape. Each
+package used to carry its own ~117-line copy of the facade (fresh channel per
+run, cancel the previous context on re-`Initialize`, `Start` guards, nil-safe
+`Stop`/`Close`/`IsRunning`). The copies had already drifted — `tls` used a
+256-event buffer, only three of five carried a `sync.Mutex`
+([copy-drift.svg](diagrams/copy-drift.svg)).
+
+The lifecycle now lives once in `internal/probe/facade`
+([facade-extraction.svg](diagrams/facade-extraction.svg)). A probe package
+declares a `facade.Spec` (`Name`, `Buffer`, `NewImpl(dryRun)`) and keeps only
+what is genuinely probe-specific: its `Event`, `mockImpl`, `bpfImpl` (Linux or
+stub), `register.go`, and a `processFilter` type alias so its mock and eBPF
+files keep reading `--pid`/`--comm` from `domain.Configuration` without
+importing `config`. `facade.Impl` is the four-method contract between the
+shared lifecycle and a per-probe implementation. The 586 lines of duplicated
+facade became 139 lines of specs plus a 151-line facade, and the runtime
+contract tests now exercise one implementation for all probes.
+
 `factory.SupportedProbes` returns names sorted, never in Go map order
 ([registry-order.svg](diagrams/registry-order.svg)), so `list` output and the
 "unknown probe type" error message are stable across runs.
@@ -244,9 +296,13 @@ The checks:
 
 1. `internal/domain` imports no project package (bottom layer).
 1b. `internal/domain` imports no third-party package either (stdlib only).
-2. Probe packages never import each other (siblings, not dependents).
-3. Probes import only `domain`, `factory`, and `ebpfutil` (the shared eBPF
-   support library).
+2. Probe modules never import each other (siblings, not dependents). The
+   shared `internal/probe/facade` is infrastructure, not a module: `isProbe`
+   excludes it, while it is still checked by rule 3.
+3. Everything under `internal/probe/` (modules and the facade itself) imports
+   only `domain`, `factory`, `ebpfutil`, and the shared facade
+   ([fitness-rule-update.svg](diagrams/fitness-rule-update.svg)). The facade's
+   own import surface is just `domain`.
 4. Low-level packages never import `cli` or `runtime` (dependencies point downward).
 5. Only `cli`, `runtime`, and probes touch `factory` (registration points).
 6. The CLI layer imports only `config`, `factory`, `runtime`, and probe
@@ -272,11 +328,15 @@ without compiled objects, so Windows developers are unaffected.
 Example: a `postgres` probe. You touch **one new directory and one line**:
 
 1. `kern/postgres_kern.c` — the eBPF program (e.g. tracepoint on `read`).
-2. `internal/probe/postgres/` — five files:
+2. `internal/probe/postgres/` — six small files:
    - `event.go`: struct implementing `domain.Event` (+ `StreamChunk` if it
      carries directional plaintext),
-   - `probe.go`: lifecycle, ringbuf reading, decoding,
-   - `bpf_linux.go` / `bpf_other.go`: load/attach the object; stub elsewhere,
+   - `probe.go`: if the probe has the same mock/eBPF shape as the existing
+     five, this is just a `~25-line` `NewProbe()` returning `facade.New(facade.Spec{Name, Buffer, NewImpl})`;
+     the shared lifecycle (`Initialize`/`Start`/`Stop`/`Close`/`Events`) comes
+     from `internal/probe/facade`. A structurally different probe (like
+     `hello` or `gotls`) implements `domain.Probe` directly,
+   - `bpf_linux.go` / `bpf_other.go`: load/attach the object, or a stub elsewhere,
    - `mock.go` (optional): same-interface generator for dry-run/tests,
    - `register.go`: `func init() { factory.RegisterProbe("postgres", NewProbe) }`.
 3. `cli/cmd/postgres.go`: one cobra command calling `runtime.Runner` — copy of

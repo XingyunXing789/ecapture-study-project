@@ -69,13 +69,19 @@ func isExternalImport(imp string) bool {
 	return strings.Contains(first, ".")
 }
 
+// facadePkg is shared probe infrastructure, not a capture module. It lives
+// under internal/probe/ for cohesion with its only users, so the probe rules
+// must distinguish "a probe module" from "the shared facade".
+const facadePkg = module + "/internal/probe/facade"
+
 // probeAllowedImports is the whitelist rule 3 enforces: the contracts, the
-// registry, and the shared eBPF support library. Anything else a probe
-// needs belongs behind one of those facades.
+// registry, the shared eBPF support library, and the shared probe facade.
+// Anything else a probe needs belongs behind one of those facades.
 var probeAllowedImports = map[string]bool{
 	module + "/internal/domain":   true,
 	module + "/internal/factory":  true,
 	module + "/internal/ebpfutil": true,
+	facadePkg:                     true,
 }
 
 func listPackages(t *testing.T) []pkgInfo {
@@ -109,7 +115,16 @@ func listPackages(t *testing.T) []pkgInfo {
 	return pkgs
 }
 
+// isProbe reports whether pkg is a capture module. The shared facade package
+// lives under internal/probe/ for cohesion but is infrastructure, not a
+// module: modules may depend on it without violating rule 2.
 func isProbe(pkg string) bool {
+	return isProbeTree(pkg) && pkg != facadePkg
+}
+
+// isProbeTree reports whether pkg lives anywhere under internal/probe/
+// (capture modules plus the shared facade infrastructure).
+func isProbeTree(pkg string) bool {
 	return strings.HasPrefix(pkg, module+"/internal/probe/")
 }
 
@@ -186,16 +201,18 @@ func TestProbesDoNotImportEachOther(t *testing.T) {
 }
 
 // Rule 3: a probe package may only see the contracts (domain), the registry
-// (factory), and the shared eBPF support library (ebpfutil). Anything else a
-// probe needs belongs behind one of those facades.
+// (factory), the shared eBPF support library (ebpfutil), and the shared probe
+// facade. Anything else a probe needs belongs behind one of those facades.
+// The facade itself is covered too (probe tree, not just modules): it may
+// only reach for domain as well.
 func TestProbesOnlyImportDomainFactoryAndEbpfutil(t *testing.T) {
 	for _, p := range listPackages(t) {
-		if !isProbe(p.ImportPath) {
+		if !isProbeTree(p.ImportPath) {
 			continue
 		}
 		for _, imp := range p.internalImports() {
 			if !probeAllowedImports[imp] {
-				t.Errorf("%s imports %s — probes may only import internal/domain, internal/factory and internal/ebpfutil",
+				t.Errorf("%s imports %s — probes may only import internal/domain, internal/factory, internal/ebpfutil and internal/probe/facade",
 					p.ImportPath, imp)
 			}
 		}

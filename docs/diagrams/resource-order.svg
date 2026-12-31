@@ -1,0 +1,86 @@
+<svg width="100%" viewBox="0 0 680 446" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Acquire in dependency order, release in reverse</title>
+<desc>Runner.Run steps: validate, create probe, create encoder, initialize probe, only then open the output file, start the probe, run the dispatcher. Each failure point is matched with what has been created so far and what the deferred cleanup releases.</desc>
+<defs>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10.5px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9.5px; fill: var(--node-text-sub); }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+  </style>
+</defs>
+<rect width="680" height="446" fill="#ffffff"/>
+<text class="head" x="28" y="28">Acquire in dependency order, release in reverse (Runner.Run)</text>
+<text class="note" x="28" y="46">A resource is opened only after everything it depends on has succeeded — and every defer runs LIFO.</text>
+
+<g class="c-gray">
+  <rect class="nb" x="28" y="60" width="270" height="36" rx="6"/>
+  <text class="nt" x="42" y="82">1  config.Validate()</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="28" y="102" width="270" height="36" rx="6"/>
+  <text class="nt" x="42" y="124">2  factory.CreateProbe(type)</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="28" y="144" width="270" height="36" rx="6"/>
+  <text class="nt" x="42" y="166">3  output.NewEncoder(format)</text>
+</g>
+<g class="c-amber">
+  <rect class="nb" x="28" y="186" width="270" height="36" rx="6"/>
+  <text class="nt" x="42" y="202">4  probe.Initialize(ctx, cfg)</text>
+  <text class="ns" x="42" y="216">defer Close(probe) registered here</text>
+</g>
+<g class="c-teal">
+  <rect class="nb" x="28" y="228" width="270" height="36" rx="6"/>
+  <text class="nt" x="42" y="244">5  open --output-file   (moved after step 4)</text>
+  <text class="ns" x="42" y="258">defer Close(file); dispatcher closes it too</text>
+</g>
+<g class="c-teal">
+  <rect class="nb" x="28" y="270" width="270" height="36" rx="6"/>
+  <text class="nt" x="42" y="286">6  probe.Start(ctx)</text>
+  <text class="ns" x="42" y="300">defer Stop(probe) registered here</text>
+</g>
+<g class="c-blue">
+  <rect class="nb" x="28" y="312" width="270" height="36" rx="6"/>
+  <text class="nt" x="42" y="328">7  dispatcher.Run(Limit(ctx, probe.Events()))</text>
+  <text class="ns" x="42" y="342">writers closed by the dispatcher on every exit</text>
+</g>
+
+<g class="c-gray">
+  <rect class="nb" x="342" y="60" width="310" height="36" rx="6"/>
+  <text class="ns" x="354" y="75">Bad --comm / --filter / --max-events → error,</text>
+  <text class="ns" x="354" y="88">no probe, no file, no goroutine was created.</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="310" y="144" width="342" height="30" rx="6"/>
+  <text class="ns" x="322" y="163">Unknown format → error before any probe resource exists.</text>
+</g>
+<g class="c-amber">
+  <rect class="nb" x="310" y="186" width="342" height="30" rx="6"/>
+  <text class="ns" x="322" y="205">Initialize fails → no files created (was: empty events.log).</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="310" y="228" width="342" height="30" rx="6"/>
+  <text class="ns" x="322" y="247">open fails → defer Close(probe) frees loaded objects.</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="310" y="270" width="342" height="30" rx="6"/>
+  <text class="ns" x="322" y="289">Start fails → Close(probe) + Close(file); handle released.</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="310" y="312" width="342" height="30" rx="6"/>
+  <text class="ns" x="322" y="331">Write fails → error + Stop/Close errors joined; exit 1.</text>
+</g>
+
+<g class="c-teal">
+  <rect class="nb" x="28" y="362" width="624" height="66" rx="8"/>
+  <text class="nt" x="42" y="382">Release order is the reverse of acquisition (Go defers are LIFO)</text>
+  <text class="note" x="42" y="400">Stop(probe) → Close(probe) → dispatcher closes writers → runner Close(file)=nil → cancel(runCtx)</text>
+  <text class="note" x="42" y="416">0.14.21: step 5 moved after step 4 so an Initialize failure can no longer leave an artifact behind.</text>
+</g>
+</svg>
