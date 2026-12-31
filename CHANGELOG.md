@@ -3,6 +3,55 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.24
+
+### Fixed
+- Every `register.go` dropped the error from `factory.RegisterProbe`
+  (`_ =`), and `init()` cannot return one: a duplicate probe type - usually a
+  copy-pasted register.go - silently vanished from the registry, `list` hid
+  it, and its command silently built a different probe's constructor. The new
+  `factory.MustRegister` panics on failure and all seven probe packages call
+  it: a broken registry now kills the process at start, before any capture.
+- `hello`, the kernel-only probe, still hand-wrote its lifecycle and the copy
+  had drifted from the facade like the mock copies did before 0.14.23:
+  `Stop` only cancelled and returned while `ringbuf.Read` stayed parked (it
+  does not observe context cancellation, so on a quiet machine `IsRunning`
+  could stay true indefinitely), `Close` released the link and collection
+  under a live reader, and nothing ever closed `Events()`. hello now uses the
+  shared facade: one `facade.Spec` plus a small per-platform `Impl`
+  (`kernelImpl` on Linux, a stub elsewhere) inherit the explicit state
+  machine, the fresh per-run channel, a synchronous `Stop` and a `Close` that
+  stops the run.
+
+### Changed
+- New `internal/probe/hello/runstate.go`: the cancel-then-wait exit
+  handshake for hello's reader goroutine, with the one ingredient a kernel
+  reader needs and a mock generator does not - an unblock hook
+  (`rd.Close()`) that wakes a `Read` parked inside the kernel. `done` closes
+  last, so a waiting `Stop` always observes a fully stopped reader, and
+  `Events()` closes exactly once per run. The file is platform neutral: its
+  five tests run on every OS, so the kernel plumbing gets real mutation
+  checks. `probe_linux.go`/`probe_other.go` (216 lines of hand-written
+  lifecycle) were replaced by `probe.go`, `impl_linux.go`, `impl_other.go`
+  and `runstate.go`.
+- Error policy completed: programmer errors (duplicate registration, nil
+  constructor) surface as a panic at process start, runtime errors return to
+  the caller, cleanup errors are joined. `init()` was the last stage without
+  a policy.
+
+### Tests
+- `TestMustRegisterAcceptsNewProbe`, `TestMustRegisterPanicsOnDuplicate`,
+  `TestMustRegisterPanicsOnNilConstructor` (internal/factory); in
+  `internal/probe/hello`: `TestRunStateStopWaitsForReaderExit`,
+  `TestRunStateStopUnblocksParkedReader`, `TestRunStateStopTimesOutWithoutUnblock`,
+  `TestRunStateStopIsNoopAndIdempotent`, `TestRunStateBeginAfterStopStartsFreshRun`.
+  Mutation check: 6 guards reverted one at a time; each reverted build failed
+  its matching test.
+- Six new English SVG diagrams in `docs/diagrams/`: registry-fail-fast,
+  error-surfacing-layers, hello-contract-audit, hello-joins-facade,
+  kernel-stop-handshake, contract-matrix-complete; README and
+  `docs/ARCHITECTURE.md` link them.
+
 ## 0.14.23
 
 ### Fixed

@@ -62,7 +62,7 @@ Visual diagrams (SVG, rendered on GitHub): [layers](docs/diagrams/layers.svg) ·
 [close stops run](docs/diagrams/close-stops-run.svg) ·
 [probe state machine](docs/diagrams/probe-state-machine.svg) ·
 [mock generator seam](docs/diagrams/mock-generator-seam.svg) ·
-[contract matrix](docs/diagrams/contract-matrix.svg).
+[contract matrix](docs/diagrams/contract-matrix.svg) ·\n[registry fail fast](docs/diagrams/registry-fail-fast.svg) ·\n[error surfacing layers](docs/diagrams/error-surfacing-layers.svg) ·\n[hello contract audit](docs/diagrams/hello-contract-audit.svg) ·\n[hello joins facade](docs/diagrams/hello-joins-facade.svg) ·\n[kernel stop handshake](docs/diagrams/kernel-stop-handshake.svg) ·\n[contract matrix complete](docs/diagrams/contract-matrix-complete.svg).
 
 ## Phases
 

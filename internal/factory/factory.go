@@ -44,6 +44,21 @@ func RegisterProbe(probeType ProbeType, ctor ProbeConstructor) error {
 	return nil
 }
 
+// MustRegister registers a constructor and panics if that fails.
+//
+// Probe packages call it from init(), and init cannot return an error: with
+// plain RegisterProbe the error had to be dropped (`_ =`), so a duplicate
+// probe type — usually a copy-pasted register.go — silently vanished from
+// the registry, `list` hid it, and its command silently ran a different
+// probe's constructor. Registration happens once at process start and a
+// failure there is a programmer error, so the honest handling is to fail
+// before any capture begins, not to capture with the wrong module.
+func MustRegister(probeType ProbeType, ctor ProbeConstructor) {
+	if err := RegisterProbe(probeType, ctor); err != nil {
+		panic(err)
+	}
+}
+
 // CreateProbe instantiates a registered probe.
 func CreateProbe(probeType ProbeType) (domain.Probe, error) {
 	ctor, exists := global.constructors[probeType]

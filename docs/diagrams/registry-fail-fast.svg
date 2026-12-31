@@ -1,0 +1,75 @@
+<svg width="100%" viewBox="0 0 680 452" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Finding the gap: seven swallowed registration errors</title>
+<desc>Audit of how each probe package registers itself. All seven register.go files dropped the error returned by factory.RegisterProbe with `_ =`, so a duplicated probe type (usually a copy-pasted register.go) silently vanished from the registry and its command ran another probe constructor.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="452" fill="#ffffff"/>
+<text class="head" x="28" y="26">Finding the gap: seven swallowed registration errors</text>
+<text class="note" x="28" y="44">Self-registration via init() is the factory pattern of the whole probe layer - but only if a failure cannot be silent.</text>
+<g class="c-gray">
+  <rect class="nb" x="28" y="56" width="624" height="44" rx="6"/>
+  <text class="nt" x="42" y="74">Audit question: where do we drop errors that init() cannot return?</text>
+</g>
+<text class="mono" x="42" y="90">$ grep -rn "_ = factory.RegisterProbe" internal/probe  -&gt;  7 hits</text>
+<text class="th" x="28" y="122">The copy-paste scenario</text>
+<g class="c-gray">
+  <rect class="nb" x="28" y="132" width="296" height="92" rx="6"/>
+  <text class="nt" x="40" y="150">internal/probe/bash/register.go</text>
+  <text class="ns" x="40" y="165">func init() {</text>
+  <text class="ns" x="40" y="180">  _ = factory.RegisterProbe(</text>
+  <text class="ns" x="40" y="195">    ProbeTypeBash, NewProbe) }</text>
+</g>
+<g class="c-red">
+  <rect class="nb" x="356" y="132" width="296" height="92" rx="6"/>
+  <text class="nt" x="368" y="150">new probe copied from bash</text>
+  <text class="ns" x="368" y="165">func init() {</text>
+  <text class="ns" x="368" y="180">  _ = factory.RegisterProbe(</text>
+  <text class="ns" x="368" y="195">    ProbeTypeBash, NewProbe)  // oops</text>
+</g>
+<line class="arr" x1="324" y1="178" x2="354" y2="178"/>
+<text class="note" x="28" y="240">The duplicate returns "already registered" - and the `_ =` throws that answer away.</text>
+<g class="c-red">
+  <rect class="nb" x="28" y="254" width="196" height="74" rx="6"/>
+  <text class="nt" x="40" y="274">list hides the module</text>
+  <text class="ns" x="40" y="289">the new probe never appears;</text>
+  <text class="ns" x="40" y="304">nobody knows it exists</text>
+</g>
+<g class="c-red">
+  <rect class="nb" x="242" y="254" width="196" height="74" rx="6"/>
+  <text class="nt" x="254" y="274">wrong constructor runs</text>
+  <text class="ns" x="254" y="289">`ecapture-study bash` builds the</text>
+  <text class="ns" x="254" y="304">FIRST registered constructor - silently</text>
+</g>
+<g class="c-red">
+  <rect class="nb" x="456" y="254" width="196" height="74" rx="6"/>
+  <text class="nt" x="468" y="274">no signal at startup</text>
+  <text class="ns" x="468" y="289">no panic, no log line;</text>
+  <text class="ns" x="468" y="304">capture starts with the wrong module</text>
+</g>
+<g class="c-teal"><rect class="nb" x="28" y="344" width="624" height="44" rx="6"/></g>
+<text class="nt" x="42" y="362">Fix: factory.MustRegister panics on failure</text>
+<text class="ns" x="42" y="380">init() calls it in all 7 register.go files; a broken registry kills the process at start, before any capture.</text>
+<text class="note" x="28" y="404">How it was found: grep the codebase for swallowed errors, then ask what would have to go wrong for each one to matter.</text>
+<text class="note" x="28" y="420">Registration is a programmer error, not a runtime condition - the honest handling is fail-fast, not a dropped error.</text>
+</svg>

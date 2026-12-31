@@ -5,5 +5,5 @@ import (
 )
 
 func init() {
-	_ = factory.RegisterProbe(factory.ProbeTypeGoTLS, NewProbe)
+	factory.MustRegister(factory.ProbeTypeGoTLS, NewProbe)
 }

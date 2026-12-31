@@ -43,6 +43,12 @@ no rendering toolchain required:
 | [probe-state-machine.svg](diagrams/probe-state-machine.svg) | The five facade states and every action's outcome, replacing two booleans |
 | [mock-generator-seam.svg](diagrams/mock-generator-seam.svg) | Probe packages keep scripts; `facade.Generator` owns the goroutine machinery once |
 | [contract-matrix.svg](diagrams/contract-matrix.svg) | One contract test per invariant, run against all probes; a new column exposes drift |
+| [registry-fail-fast.svg](diagrams/registry-fail-fast.svg) | How the 0.14.24 gap was found: seven swallowed registration errors, and what a duplicate probe type would silently do |
+| [error-surfacing-layers.svg](diagrams/error-surfacing-layers.svg) | Error policy per lifecycle stage: programmer errors panic at startup, runtime errors return, cleanup errors join |
+| [hello-contract-audit.svg](diagrams/hello-contract-audit.svg) | The same three contract questions asked of the kernel probe - every cell red before 0.14.24 |
+| [hello-joins-facade.svg](diagrams/hello-joins-facade.svg) | Two hand-written platform Probe structs retire; the facade owns the lifecycle, the package keeps the kernel plumbing |
+| [kernel-stop-handshake.svg](diagrams/kernel-stop-handshake.svg) | The kernel handshake: cancel, unblock (`rd.Close()`), wait - one extra step than the mock |
+| [contract-matrix-complete.svg](diagrams/contract-matrix-complete.svg) | The contract matrix is complete: seven probes, one lifecycle owner, no exceptions left |
 
 ## The problem this architecture solves
 
@@ -67,7 +73,7 @@ The fix is a single rule: **the framework knows contracts, not modules.**
 | `internal/runtime` | the capture lifecycle: wire probe → dispatcher → writers, run until done | `config`, `domain`, `events`, `factory`, `output` |
 | `internal/factory` | probe registry (name → constructor) | `domain` |
 | `internal/probe/*` | one capture module per package: eBPF attach, decode into `domain.Event` | `domain`, `factory` (registration only), `ebpfutil` (eBPF support), `probe/facade` |
-| `internal/probe/facade` | shared probe lifecycle (bash, zsh, tls, mysql, redis, gotls) plus the mock `Generator` | `domain` only |
+| `internal/probe/facade` | shared probe lifecycle for all seven probes (six mocks plus `hello`), plus the mock `Generator` | `domain` only |
 | `internal/events` | dispatcher: pulls events, applies the regex matcher, fans out to writers | `domain`, `output` |
 | `internal/output` | encoders (text/json/csv/pcapng) and writers (stdout/file) | `domain` |
 | `internal/config` | validated settings, YAML loading, flag > file > default precedence | — |
@@ -305,9 +311,21 @@ because each `Impl` cancelled its own private context. `Start` now derives the
 run context from both its caller's context and the probe context
 (`context.AfterFunc`), and a re-`Initialize` stops and closes the previous
 `Impl` before replacing it ([dead-cancel-handle.svg](diagrams/dead-cancel-handle.svg)).
-`hello` remains standalone because it is a kernel-only probe with no mock and
-no dry-run path; the decision rule is in
-[share-or-standalone.svg](diagrams/share-or-standalone.svg).
+`hello` stayed standalone through 0.14.23 because it is a kernel-only probe
+with no mock; 0.14.24 re-audited that decision by asking the same three
+contract questions, found every cell red
+([hello-contract-audit.svg](diagrams/hello-contract-audit.svg)), and migrated
+it onto the facade - the last lifecycle copy retired
+([hello-joins-facade.svg](diagrams/hello-joins-facade.svg)). What hello keeps
+is only what is genuinely platform-specific: loading the embedded eBPF
+object, attaching the tracepoint, and a reader goroutine whose exit
+handshake needs one ingredient a mock does not - an unblock hook that closes
+the ringbuf reader, because `ringbuf.Read` parks in the kernel and does not
+observe context cancellation
+([kernel-stop-handshake.svg](diagrams/kernel-stop-handshake.svg)). The
+decision rule in [share-or-standalone.svg](diagrams/share-or-standalone.svg)
+is a hypothesis with a shelf life: re-ask it instead of trusting the old
+diagram.
 
 ### The mock loop is machinery, not per-probe code
 
@@ -419,15 +437,18 @@ Example: a `postgres` probe. You touch **one new directory and one line**:
 2. `internal/probe/postgres/` — six small files:
    - `event.go`: struct implementing `domain.Event` (+ `StreamChunk` if it
      carries directional plaintext),
-   - `probe.go`: if the probe has the same mock/eBPF shape as the existing
-     six, this is just a `~25-line` `NewProbe()` returning `facade.New(facade.Spec{Name, Buffer, NewImpl})`;
-     the shared lifecycle (`Initialize`/`Start`/`Stop`/`Close`/`Events`) comes
-     from `internal/probe/facade`. A structurally different probe (like
-     `hello`, a kernel-only tracepoint with no mock) implements `domain.Probe`
-     directly and must still reject a nil configuration,
+   - `probe.go`: every probe - including a kernel-only one without a mock,
+     like `hello` - is a `NewProbe()` returning `facade.New(facade.Spec{Name, Buffer, NewImpl})`;
+     the shared lifecycle (`Initialize`/`Start`/`Stop`/`Close`/`Events`,
+     fresh channel per run, `Close` stops the run) comes from
+     `internal/probe/facade`. The `NewImpl` constructor returns the platform
+     implementation: eBPF on Linux, a stub that fails in `Start` elsewhere.
    - `bpf_linux.go` / `bpf_other.go`: load/attach the object, or a stub elsewhere,
    - `mock.go` (optional): same-interface generator for dry-run/tests,
-   - `register.go`: `func init() { factory.RegisterProbe("postgres", NewProbe) }`.
+   - `register.go`: `func init() { factory.MustRegister("postgres", NewProbe) }`
+     - `MustRegister` panics on a duplicate type, because `init()` cannot
+       return the error and dropping it would silently run another probe's
+       constructor ([registry-fail-fast.svg](diagrams/registry-fail-fast.svg)).
 3. `cli/cmd/postgres.go`: one cobra command calling `runtime.Runner` — copy of
    `bash.go` with names changed.
 4. One blank import in an existing command file so `init()` runs.

@@ -1,0 +1,86 @@
+<svg width="100%" viewBox="0 0 680 452" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Finding the gap: the same contract questions, asked of the kernel probe</title>
+<desc>After 0.14.23 the six mocks inherited the facade contract; hello was still a hand-written Probe. Asking the same questions of it shows every row red: Stop did not wait, Close did not stop the run, Events() was never closed.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="452" fill="#ffffff"/>
+<text class="head" x="28" y="26">Finding the gap: the same contract questions, asked of the kernel probe</text>
+<text class="note" x="28" y="44">The audit method does not change per probe: ask who owns the goroutine after Stop or Close returns.</text>
+<g class="c-gray"><rect class="nb" x="28" y="56" width="624" height="26" rx="4"/></g>
+<text class="th" x="38" y="73">probe kind</text>
+<text class="th" x="120" y="73">lifecycle</text>
+<text class="th" x="230" y="73">guarded</text>
+<text class="th" x="330" y="73">Stop waits</text>
+<text class="th" x="450" y="73">Close stops run</text>
+<text class="th" x="556" y="73">Events() closes</text>
+<g class="c-gray"><rect class="nb" x="28" y="82" width="624" height="28" rx="4"/></g>
+<text class="cell" x="38" y="100">6 mock probes</text>
+<text class="cell" x="120" y="100">facade</text>
+<g class="c-green"><rect class="nb" x="230" y="87" width="92" height="18" rx="4"/></g>
+<text class="th" x="240" y="100">yes</text>
+<g class="c-green"><rect class="nb" x="330" y="87" width="112" height="18" rx="4"/></g>
+<text class="th" x="340" y="100">yes</text>
+<g class="c-green"><rect class="nb" x="450" y="87" width="98" height="18" rx="4"/></g>
+<text class="th" x="460" y="100">yes</text>
+<g class="c-green"><rect class="nb" x="556" y="87" width="92" height="18" rx="4"/></g>
+<text class="th" x="566" y="100">yes</text>
+<g class="c-gray"><rect class="nb" x="28" y="112" width="624" height="28" rx="4"/></g>
+<text class="cell" x="38" y="130">hello (kernel)</text>
+<text class="cell" x="120" y="130">hand-written</text>
+<g class="c-red"><rect class="nb" x="230" y="117" width="92" height="18" rx="4"/></g>
+<text class="th" x="240" y="130">no</text>
+<g class="c-red"><rect class="nb" x="330" y="117" width="112" height="18" rx="4"/></g>
+<text class="th" x="340" y="130">no</text>
+<g class="c-red"><rect class="nb" x="450" y="117" width="98" height="18" rx="4"/></g>
+<text class="th" x="460" y="130">no</text>
+<g class="c-red"><rect class="nb" x="556" y="117" width="92" height="18" rx="4"/></g>
+<text class="th" x="566" y="130">no</text>
+<text class="note" x="28" y="152">One row of the 0.14.22 diagram said hello stays standalone "on purpose". Re-auditing means re-asking why.</text>
+<g class="c-red">
+  <rect class="nb" x="28" y="166" width="196" height="84" rx="6"/>
+  <text class="nt" x="40" y="186">Stop waits?</text>
+  <text class="ns" x="40" y="201">No: cancel() and return.</text>
+  <text class="ns" x="40" y="216">IsRunning could stay true forever</text>
+</g>
+<g class="c-red">
+  <rect class="nb" x="242" y="166" width="196" height="84" rx="6"/>
+  <text class="nt" x="254" y="186">Close stops the run?</text>
+  <text class="ns" x="254" y="201">No: link and collection closed</text>
+  <text class="ns" x="254" y="216">under a live reader - use-after-close</text>
+</g>
+<g class="c-red">
+  <rect class="nb" x="456" y="166" width="196" height="84" rx="6"/>
+  <text class="nt" x="468" y="186">Events() closes?</text>
+  <text class="ns" x="468" y="201">Never: nothing ever closed</text>
+  <text class="ns" x="468" y="216">the channel, unlike every mock</text>
+</g>
+<text class="note" x="28" y="268">Three for three: the last hand-written lifecycle drifted from the facade exactly like the mock copies did before 0.14.23.</text>
+<g class="c-amber"><rect class="nb" x="28" y="282" width="624" height="66" rx="6"/></g>
+<text class="nt" x="42" y="302">Why hello is worse than the mocks were: the kernel does not cooperate</text>
+<text class="ns" x="42" y="320">ringbuf.Reader.Read parks until a record arrives - it does not observe context cancellation.</text>
+<text class="ns" x="42" y="336">On a quiet machine, cancel() alone never wakes the reader; a synchronous Stop needs rd.Close() as an unblock hook.</text>
+<text class="note" x="28" y="366">The contract questions are reusable: the same three found six mock bugs, now one kernel-probe set.</text>
+<text class="note" x="28" y="382">"Stays standalone on purpose" is a hypothesis with a shelf life - every round re-asks it instead of trusting the old diagram.</text>
+<text class="note" x="28" y="398">The running flag had a mutex, so the data race was fixed - but a lock is not a lifecycle.</text>
+</svg>

@@ -1,0 +1,75 @@
+<svg width="100%" viewBox="0 0 680 470" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>The kernel handshake: cancel, unblock, wait - one extra step than the mock</title>
+<desc>hello now stops like the mock generator: cancel, then wait for a done channel closed last on exit. The kernel adds one step the mock does not need: ringbuf.Read parks until a record arrives, so Stop must close the reader to wake it.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="470" fill="#ffffff"/>
+<text class="head" x="28" y="26">The kernel handshake: cancel, unblock, wait - one extra step than the mock</text>
+<text class="note" x="28" y="44">Same contract as the mocks (Stop means stopped), one platform-specific ingredient: the unblock hook.</text>
+<g class="c-gray">
+  <rect class="nb" x="28" y="56" width="296" height="190" rx="6"/>
+  <text class="nt" x="40" y="74">mock Generator stop (0.14.23)</text>
+</g>
+<text class="cell" x="40" y="96">1  cancel the run context</text>
+<text class="cell" x="40" y="112">2  (loop wakes on ctx.Done)</text>
+<text class="cell" x="40" y="128">3  wait for done (closed last)</text>
+<text class="cell" x="40" y="144">   -&gt; when Stop returns: loop gone,</text>
+<text class="cell" x="40" y="160">      Events() closed, IsRunning false</text>
+<text class="cell" x="40" y="176"></text>
+<text class="cell" x="40" y="192">The mock loop parks on a ticker or a</text>
+<text class="cell" x="40" y="208">channel send - both select on ctx,</text>
+<text class="cell" x="40" y="224">so cancellation is enough to wake it.</text>
+<g class="c-gray">
+  <rect class="nb" x="356" y="56" width="296" height="190" rx="6"/>
+  <text class="nt" x="368" y="74">kernelImpl stop (0.14.24)</text>
+</g>
+<text class="cell" x="368" y="96">1  cancel the run context</text>
+<text class="cell" x="368" y="112">2  unblock hook: rd.Close()</text>
+<text class="cell" x="368" y="128">3  wait for done (closed last)</text>
+<text class="cell" x="368" y="144">   -&gt; same guarantee as the mock</text>
+<text class="cell" x="368" y="160"></text>
+<text class="cell" x="368" y="176">ringbuf.Read parks in the kernel and</text>
+<text class="cell" x="368" y="192">does not observe ctx cancellation:</text>
+<text class="cell" x="368" y="208">without rd.Close() a quiet machine</text>
+<text class="cell" x="368" y="224">would hang Stop forever.</text>
+<g class="c-amber"><rect class="nb" x="28" y="260" width="624" height="72" rx="6"/></g>
+<text class="nt" x="42" y="280">The one extra ingredient: an unblock hook</text>
+<text class="ns" x="42" y="298">stop(unblock func()) takes a hook instead of hard-coding how to wake the reader -</text>
+<text class="ns" x="42" y="314">runstate.go stays platform neutral and fully testable on any OS (5 tests run on Windows too).</text>
+<text class="th" x="28" y="352">Exit order (LIFO defers in readLoop):</text>
+<g class="c-teal"><rect class="nb" x="28" y="362" width="148" height="34" rx="5"/></g>
+<text class="cell" x="38" y="376">close(Events()) once</text>
+<line class="arr" x1="176" y1="379" x2="186" y2="379"/>
+<g class="c-teal"><rect class="nb" x="187" y="362" width="148" height="34" rx="5"/></g>
+<text class="cell" x="197" y="376">running = false</text>
+<line class="arr" x1="335" y1="379" x2="345" y2="379"/>
+<g class="c-teal"><rect class="nb" x="346" y="362" width="148" height="34" rx="5"/></g>
+<text class="cell" x="356" y="376">cancel held by begin</text>
+<line class="arr" x1="494" y1="379" x2="504" y2="379"/>
+<g class="c-teal"><rect class="nb" x="505" y="362" width="148" height="34" rx="5"/></g>
+<text class="cell" x="515" y="376">close(done) LAST</text>
+<text class="note" x="28" y="414">done closes last, so a waiting Stop always observes a fully stopped reader - the same invariant the mocks rely on.</text>
+<text class="note" x="28" y="430">begin() runs immediately before the goroutine spawns: a failed Start leaves no run to stop, no done to wait for.</text>
+<text class="note" x="28" y="446">A second Stop is free: cancel twice is harmless and the closed done releases the wait instantly.</text>
+</svg>

@@ -7,5 +7,5 @@ import (
 )
 
 func init() {
-	_ = factory.RegisterProbe(factory.ProbeTypeZsh, NewProbe)
+	factory.MustRegister(factory.ProbeTypeZsh, NewProbe)
 }

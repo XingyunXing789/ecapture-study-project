@@ -1,0 +1,82 @@
+<svg width="100%" viewBox="0 0 680 470" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>hello joins the facade: the last lifecycle copy retires</title>
+<desc>Before 0.14.24 hello carried two hand-written platform Probe structs whose lifecycle had drifted from the facade. Now one Spec plus two small platform Impl files inherit the facade state machine, fresh per-run channel, and Close-stops-run guarantee.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="470" fill="#ffffff"/>
+<text class="head" x="28" y="26">hello joins the facade: the last lifecycle copy retires</text>
+<text class="note" x="28" y="44">share-or-standalone said hello stays standalone; re-audit changed the answer. Sharing beats a fourth hand-written lifecycle.</text>
+<g class="c-red"><rect class="nb" x="28" y="56" width="624" height="130" rx="8"/></g>
+<text class="nt" x="42" y="76">BEFORE - two hand-written Probe structs per platform</text>
+<g class="c-gray">
+  <rect class="nb" x="42" y="88" width="150" height="44" rx="6"/>
+  <text class="nt" x="52" y="105">probe_linux.go</text>
+  <text class="ns" x="52" y="119">176 lines: mutex, cancel, running</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="204" y="88" width="150" height="44" rx="6"/>
+  <text class="nt" x="214" y="105">probe_other.go</text>
+  <text class="ns" x="214" y="119">40 lines: second lifecycle copy</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="366" y="88" width="128" height="44" rx="6"/>
+  <text class="nt" x="376" y="105">run mechanics</text>
+  <text class="ns" x="376" y="119">duplicated, already drifted</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="506" y="88" width="132" height="44" rx="6"/>
+  <text class="nt" x="516" y="105">contract</text>
+  <text class="ns" x="516" y="119">Stop async, no ch close</text>
+</g>
+<text class="ns" x="42" y="152">Every lifecycle fix since the facade existed skipped hello automatically.</text>
+<text class="ns" x="42" y="168">The mock fixes of 0.14.23 (Stop waits, Close stops) had no way to reach it.</text>
+<line class="arr" x1="340" y1="190" x2="340" y2="206"/>
+<text class="nt" x="352" y="203">delete both structs, keep only the platform difference</text>
+<g class="c-teal"><rect class="nb" x="28" y="210" width="624" height="164" rx="8"/></g>
+<text class="nt" x="42" y="230">AFTER - facade owns the lifecycle, package owns the kernel plumbing</text>
+<g class="c-gray">
+  <rect class="nb" x="42" y="242" width="210" height="46" rx="6"/>
+  <text class="nt" x="52" y="259">facade.Spec</text>
+  <text class="ns" x="52" y="273">name, buffer, NewImpl(dryRun)</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="264" y="242" width="176" height="46" rx="6"/>
+  <text class="nt" x="274" y="259">facade states</text>
+  <text class="ns" x="274" y="273">New/Ready/Running/Stopped/Closed</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="452" y="242" width="186" height="46" rx="6"/>
+  <text class="nt" x="462" y="259">Impl per platform</text>
+  <text class="ns" x="462" y="273">kernelImpl / stubImpl</text>
+</g>
+<text class="ns" x="42" y="308">probe.go (~30 lines): Spec + registration, no lifecycle code at all</text>
+<text class="ns" x="42" y="324">impl_linux.go (~170): eBPF load/attach/readLoop - the part that is genuinely hello</text>
+<text class="ns" x="42" y="340">runstate.go (~76): cancel-then-wait handshake, testable on every OS</text>
+<text class="ns" x="42" y="356">impl_other.go (~28): Start fails with a clear message, lifecycle still identical</text>
+<g class="c-green"><rect class="nb" x="28" y="388" width="624" height="30" rx="6"/></g>
+<text class="th" x="42" y="407">Inherited once: explicit states · fresh channel per run · Stop is synchronous · Close stops the run</text>
+<text class="note" x="28" y="432">The platform split moved from "two whole probes" to "two Impl types": the diff between OSes shrank to one Start method.</text>
+<text class="note" x="28" y="448">Total size barely changed; the copy count of the lifecycle went from 2 to 0.</text>
+<text class="note" x="28" y="464">archtest already allowed probe packages to import the facade, so no rule needed to change.</text>
+</svg>

@@ -82,3 +82,41 @@ func TestSupportedProbesAreSorted(t *testing.T) {
 		}
 	}
 }
+
+// MustRegister is what every probe package's init() calls. A fresh type must
+// register silently; a duplicate or a nil constructor must panic, because
+// init() cannot return the error and dropping it would leave the process
+// running with a silently wrong registry.
+func TestMustRegisterAcceptsNewProbe(t *testing.T) {
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("MustRegister panicked on a fresh type: %v", r)
+		}
+	}()
+	MustRegister("must-fake", func() (domain.Probe, error) {
+		return &fakeProbe{name: "must-fake"}, nil
+	})
+}
+
+func TestMustRegisterPanicsOnDuplicate(t *testing.T) {
+	MustRegister("must-dup", func() (domain.Probe, error) {
+		return &fakeProbe{name: "must-dup"}, nil
+	})
+	defer func() {
+		if r := recover(); r == nil {
+			t.Fatal("duplicate MustRegister did not panic; init() would have swallowed the error")
+		}
+	}()
+	MustRegister("must-dup", func() (domain.Probe, error) {
+		return &fakeProbe{name: "must-dup"}, nil
+	})
+}
+
+func TestMustRegisterPanicsOnNilConstructor(t *testing.T) {
+	defer func() {
+		if r := recover(); r == nil {
+			t.Fatal("MustRegister with a nil constructor did not panic")
+		}
+	}()
+	MustRegister("must-nil", nil)
+}

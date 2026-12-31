@@ -8,5 +8,5 @@ import (
 )
 
 func init() {
-	_ = factory.RegisterProbe(factory.ProbeTypeBash, NewProbe)
+	factory.MustRegister(factory.ProbeTypeBash, NewProbe)
 }

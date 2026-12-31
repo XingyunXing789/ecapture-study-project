@@ -1,0 +1,73 @@
+<svg width="100%" viewBox="0 0 680 442" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>An error policy per lifecycle stage: panic, return, join</title>
+<desc>init() cannot return an error, so every error it produces has exactly two honest outcomes: panic, or be impossible by construction. This round completes the project-wide policy: programmer errors fail at startup, user errors return, cleanup errors are joined.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="442" fill="#ffffff"/>
+<text class="head" x="28" y="26">An error policy per lifecycle stage: panic, return, join</text>
+<text class="note" x="28" y="44">One rule per stage of a process life: which errors may be dropped, which must surface, and where.</text>
+<g class="c-amber">
+  <rect class="nb" x="28" y="56" width="624" height="52" rx="6"/>
+  <text class="nt" x="42" y="74">The language constraint: init() has no return value</text>
+  <text class="ns" x="42" y="89">func init() cannot return an error - so `_ = RegisterProbe(...)` was not laziness,</text>
+  <text class="ns" x="42" y="104">it was the only choice the old API left. The fix is a better API, not better discipline.</text>
+</g>
+<g class="c-red">
+  <rect class="nb" x="28" y="122" width="196" height="108" rx="6"/>
+  <text class="nt" x="40" y="142">programmer error</text>
+  <text class="ns" x="40" y="157">duplicate registration, nil</text>
+  <text class="ns" x="40" y="172">constructor, broken spec</text>
+  <text class="ns" x="40" y="187">surfaces: panic at startup</text>
+</g>
+<g class="c-amber">
+  <rect class="nb" x="242" y="122" width="196" height="108" rx="6"/>
+  <text class="nt" x="254" y="142">user / runtime error</text>
+  <text class="ns" x="254" y="157">bad flag, bad config,</text>
+  <text class="ns" x="254" y="172">attach failed, write failed</text>
+  <text class="ns" x="254" y="187">surfaces: returned to caller</text>
+</g>
+<g class="c-teal">
+  <rect class="nb" x="456" y="122" width="196" height="108" rx="6"/>
+  <text class="nt" x="468" y="142">cleanup error</text>
+  <text class="ns" x="468" y="157">stop or close failing on</text>
+  <text class="ns" x="468" y="172">the way out of a run</text>
+  <text class="ns" x="468" y="187">surfaces: errors.Join, still reported</text>
+</g>
+<text class="th" x="28" y="250">Where each class must surface</text>
+<g class="c-gray"><rect class="nb" x="28" y="260" width="624" height="28" rx="4"/></g>
+<g class="c-red"><rect class="nb" x="32" y="264" width="150" height="20" rx="4"/></g>
+<text class="th" x="42" y="278">init / process start</text>
+<text class="cell" x="196" y="278">panic: a wrong registry must kill the process before it captures</text>
+<g class="c-gray"><rect class="nb" x="28" y="292" width="624" height="28" rx="4"/></g>
+<g class="c-amber"><rect class="nb" x="32" y="296" width="150" height="20" rx="4"/></g>
+<text class="th" x="42" y="310">run / request path</text>
+<text class="cell" x="196" y="310">return the error: the caller (runner, CLI) decides the exit status</text>
+<g class="c-gray"><rect class="nb" x="28" y="324" width="624" height="28" rx="4"/></g>
+<g class="c-teal"><rect class="nb" x="32" y="328" width="150" height="20" rx="4"/></g>
+<text class="th" x="42" y="342">defer / shutdown</text>
+<text class="cell" x="196" y="342">join into the result: never lose a cleanup failure, never stop the others</text>
+<text class="note" x="28" y="366">Rule applied: an API whose errors cannot be returned is the wrong API - MustRegister makes failure unswallowable.</text>
+<text class="note" x="28" y="382">panic is not always evil: it is the correct tool exactly where no caller exists to receive an error.</text>
+<text class="note" x="28" y="398">The pipeline layers already followed the return/join policy (0.14.21); init() was the last stage without a policy.</text>
+</svg>

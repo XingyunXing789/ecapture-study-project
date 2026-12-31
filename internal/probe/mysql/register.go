@@ -6,5 +6,5 @@ import (
 )
 
 func init() {
-	_ = factory.RegisterProbe(factory.ProbeTypeMySQL, NewProbe)
+	factory.MustRegister(factory.ProbeTypeMySQL, NewProbe)
 }
