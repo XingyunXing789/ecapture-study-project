@@ -1,0 +1,93 @@
+<svg width="100%" viewBox="0 0 680 436" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Close on a live probe: release order before and after</title>
+<desc>Before 0.14.23 facade.Close called Impl.Close directly, so a running generator kept sending into Events() after the implementation was released; five of six mocks did not even stop the run. Now Close stops a running probe first (cancel, wait, Impl.Stop), then closes the Impl once and clears it.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="436" fill="#ffffff"/>
+<text class="head" x="28" y="26">Close on a live probe: release order before and after</text>
+<text class="note" x="28" y="44">domain.Probe says Close releases the probe resources. Releasing them under a live generator is a use-after-close.</text>
+<g class="c-red"><rect class="nb" x="28" y="56" width="624" height="136" rx="8"/></g>
+<text class="nt" x="42" y="76">BEFORE - facade.Close: Impl.Close() straight away, run untouched</text>
+<g class="c-gray">
+  <rect class="nb" x="42" y="88" width="84" height="44" rx="6"/>
+  <text class="nt" x="52" y="106">Close()</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="142" y="88" width="112" height="44" rx="6"/>
+  <text class="nt" x="150" y="106">Impl.Close()</text>
+  <text class="ns" x="150" y="119">releases resources</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="270" y="88" width="150" height="44" rx="6"/>
+  <text class="nt" x="278" y="106">generator still running</text>
+  <text class="ns" x="278" y="119">keeps ticking</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="436" y="88" width="132" height="44" rx="6"/>
+  <text class="nt" x="444" y="106">sends into Events()</text>
+  <text class="ns" x="444" y="119">probe already gone</text>
+</g>
+<line class="arr" x1="126" y1="110" x2="140" y2="110"/>
+<line class="arrd" x1="254" y1="110" x2="268" y2="110"/>
+<line class="arr" x1="420" y1="110" x2="434" y2="110"/>
+<text class="ns" x="42" y="158">Real eBPF: maps and programs closed while the reader loop still reads them (use-after-close).</text>
+<text class="ns" x="42" y="174">5 of 6 mocks: Close() returned nil; the generator lived until its 3-5 samples finished.</text>
+<line class="arr" x1="340" y1="194" x2="340" y2="212"/>
+<text class="nt" x="352" y="207">move the stop before the release</text>
+<g class="c-teal"><rect class="nb" x="28" y="216" width="624" height="168" rx="8"/></g>
+<text class="nt" x="42" y="236">AFTER - Close: stop the run, wait for it, release the Impl exactly once</text>
+<g class="c-gray">
+  <rect class="nb" x="42" y="248" width="78" height="46" rx="6"/>
+  <text class="nt" x="51" y="266">Close()</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="132" y="248" width="112" height="46" rx="6"/>
+  <text class="nt" x="140" y="266">Stop run</text>
+  <text class="ns" x="140" y="279">cancel ctx, impl.Stop</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="256" y="248" width="112" height="46" rx="6"/>
+  <text class="nt" x="264" y="266">generator exits</text>
+  <text class="ns" x="264" y="279">closes Events()</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="380" y="248" width="104" height="46" rx="6"/>
+  <text class="nt" x="388" y="266">Impl.Close()</text>
+  <text class="ns" x="388" y="279">impl released</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="496" y="248" width="122" height="46" rx="6"/>
+  <text class="nt" x="504" y="266">impl=nil, Closed</text>
+  <text class="ns" x="504" y="279">2nd Close: no-op</text>
+</g>
+<line class="arr" x1="120" y1="271" x2="130" y2="271"/>
+<line class="arr" x1="244" y1="271" x2="254" y2="271"/>
+<line class="arr" x1="368" y1="271" x2="378" y2="271"/>
+<line class="arr" x1="484" y1="271" x2="494" y2="271"/>
+<text class="ns" x="42" y="320">From Stopped or Closed, Close skips Stop: the Impl is released once, not once per caller.</text>
+<text class="ns" x="42" y="336">If Impl.Stop or Impl.Close fails, both errors are joined and returned; the run ctx is cancelled even when Stop fails.</text>
+<text class="ns" x="42" y="352">Only Close from Running pays for Stop; from Ready, Close releases an initialized but never-started Impl directly.</text>
+<text class="note" x="28" y="402">Rule: acquire in dependency order, release in reverse - and never release a resource a live goroutine still uses.</text>
+<text class="note" x="28" y="418">gotls passed this contract before only because its mock Close happened to call Stop; now six inherit it from facade.Close.</text>
+</svg>

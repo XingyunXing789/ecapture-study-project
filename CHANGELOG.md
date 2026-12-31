@@ -3,6 +3,60 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.23
+
+### Fixed
+- The six dry-run mocks each carried their own copy of the same run loop, and
+  the copies had drifted: only `gotls` guarded its cancel func with a mutex,
+  only `gotls` made `Close` stop the run, and none of them made `Stop` wait
+  for the generator goroutine. `Stop` now cancels, waits for the loop to exit
+  and only then returns: `IsRunning()` is false, `Events()` is closed and no
+  goroutine is left. `Close` also stops a running generator. `bash`, `zsh`,
+  `tls`, `mysql` and `redis` inherit both guarantees.
+- `facade.Probe.Close` called `Impl.Close` straight away: on a running probe
+  the generator kept sending into `Events()` after its implementation was
+  released (with eBPF objects: reading closed maps), and a second `Close`
+  called `Impl.Close` again. `Close` now stops a running probe first (cancel
+  the run context, `Impl.Stop`), joins stop and close errors, releases the
+  `Impl` exactly once and makes a second `Close` a no-op.
+- `facade.Probe` tracked its lifecycle with two booleans (`impl`, `started`),
+  so `Start` after `Stop` reported "already started" and `Start` after
+  `Close` called into a released `Impl`. The lifecycle is now an explicit
+  state machine (`New`, `Ready`, `Running`, `Stopped`, `Closed`); each illegal
+  `Start` names the actual state, and `IsRunning()` is true only in
+  `Running`.
+- `facade.Probe.Initialize` panicked with a nil-pointer dereference when
+  `NewImpl` returned nil; it now returns `<name> probe: NewImpl returned nil`.
+
+### Changed
+- New `internal/probe/facade/generator.go` (128 lines): `Generator` owns the
+  mock run machinery once - run-once guard, ticker pacing, process filter via
+  `MatchProcess` (exact pid, comm prefix), context-aware send, closing
+  `Events()` exactly once, and the cancel-then-wait-`done` stop handshake.
+  Each mock file now only declares its script (`[]facade.Sample`, interval,
+  optional match). The six mocks shrank from 580 to 382 lines in total
+  (`bash` 107 -> 64); `facade.go` grew from 189 to 239 lines for the state
+  machine.
+
+### Tests
+- `TestRegisteredProbesStopIsSynchronous` and
+  `TestRegisteredProbesCloseStopsRunningGenerator` (both 6 mock probes),
+  `TestCloseStopsRunningProbeBeforeReleasingImpl`,
+  `TestCloseIsIdempotentAndReleasesImplOnce`,
+  `TestStartAfterStopOrCloseNamesTheState`,
+  `TestInitializeRejectsNilImplementation`,
+  `TestCloseOnRunningProbeJoinsStopAndCloseErrors`, and in
+  `internal/probe/facade/generator_test.go`:
+  `TestGeneratorStopWaitsForLoopToExit`,
+  `TestGeneratorClosesChannelWhenScriptEnds`,
+  `TestGeneratorFilterSkipsSamples`, `TestGeneratorRejectsInvalidRuns`,
+  `TestGeneratorZeroValue`.
+- Mutation check: 7 guards reverted one at a time; each reverted build failed
+  its matching test.
+- Six new English SVG diagrams in `docs/diagrams/`: mock-drift-audit,
+  stop-handshake, close-stops-run, probe-state-machine, mock-generator-seam,
+  contract-matrix; README and `docs/ARCHITECTURE.md` link them.
+
 ## 0.14.22
 
 ### Fixed

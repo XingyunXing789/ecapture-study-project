@@ -37,6 +37,12 @@ no rendering toolchain required:
 | [nil-at-the-boundary.svg](diagrams/nil-at-the-boundary.svg) | Reject nil at the constructor and `Initialize`, not at the later crash site |
 | [last-copy-retires.svg](diagrams/last-copy-retires.svg) | `gotls` joins the shared facade; `hello` stays standalone on purpose |
 | [share-or-standalone.svg](diagrams/share-or-standalone.svg) | Decision guide: accidental duplication is shared, essential differences stay visible |
+| [mock-drift-audit.svg](diagrams/mock-drift-audit.svg) | How the 0.14.23 gaps were found: six mock copies, only one with a lock or a stopping `Close` |
+| [stop-handshake.svg](diagrams/stop-handshake.svg) | Why `Stop` now cancels and waits for `done` instead of returning early |
+| [close-stops-run.svg](diagrams/close-stops-run.svg) | `Close` stops a running probe before releasing its `Impl`, and releases it once |
+| [probe-state-machine.svg](diagrams/probe-state-machine.svg) | The five facade states and every action's outcome, replacing two booleans |
+| [mock-generator-seam.svg](diagrams/mock-generator-seam.svg) | Probe packages keep scripts; `facade.Generator` owns the goroutine machinery once |
+| [contract-matrix.svg](diagrams/contract-matrix.svg) | One contract test per invariant, run against all probes; a new column exposes drift |
 
 ## The problem this architecture solves
 
@@ -61,7 +67,7 @@ The fix is a single rule: **the framework knows contracts, not modules.**
 | `internal/runtime` | the capture lifecycle: wire probe → dispatcher → writers, run until done | `config`, `domain`, `events`, `factory`, `output` |
 | `internal/factory` | probe registry (name → constructor) | `domain` |
 | `internal/probe/*` | one capture module per package: eBPF attach, decode into `domain.Event` | `domain`, `factory` (registration only), `ebpfutil` (eBPF support), `probe/facade` |
-| `internal/probe/facade` | shared probe lifecycle used by bash, zsh, tls, mysql, redis, gotls | `domain` only |
+| `internal/probe/facade` | shared probe lifecycle (bash, zsh, tls, mysql, redis, gotls) plus the mock `Generator` | `domain` only |
 | `internal/events` | dispatcher: pulls events, applies the regex matcher, fans out to writers | `domain`, `output` |
 | `internal/output` | encoders (text/json/csv/pcapng) and writers (stdout/file) | `domain` |
 | `internal/config` | validated settings, YAML loading, flag > file > default precedence | — |
@@ -193,7 +199,10 @@ closes `Events()` and clears its `IsRunning` state on every exit path. Otherwise
 an abandoned full channel would strand the producer goroutine after the
 dispatcher has already stopped reading. A generator that owns `Events()` is
 single-use: `Start` rejects a second call so `close(Events())` cannot happen
-twice. Across **every** registered probe, `Start` rejects an uninitialized
+twice. Since 0.14.23 the stop/close side of that contract is enforced too:/n`Stop` cancels the run context and waits until the generator goroutine has
+exited, and `Close` stops a running probe before releasing its `Impl`
+([stop-handshake.svg](diagrams/stop-handshake.svg),
+[close-stops-run.svg](diagrams/close-stops-run.svg)). Across **every** registered probe, `Start` rejects an uninitialized
 instance while `Stop`, `Close` and `IsRunning` must be safe before
 `Initialize` and after a failed `Initialize`; the facade implementations
 (`bash`, `zsh`, `tls`, `mysql`, `redis`, `gotls`) cancel the previous probe
@@ -299,6 +308,50 @@ run context from both its caller's context and the probe context
 `hello` remains standalone because it is a kernel-only probe with no mock and
 no dry-run path; the decision rule is in
 [share-or-standalone.svg](diagrams/share-or-standalone.svg).
+
+### The mock loop is machinery, not per-probe code
+
+Moving six probes onto `facade.Probe` left the layer below it untouched: each
+`mock.go` still carried its own copy of the same run loop (ticker, send-select,
+`close(ch)`, cancel func, running flag), and the copies had drifted again.
+Only `gotls` guarded its cancel func with a mutex and only `gotls` made
+`Close` stop the run; none of the six made `Stop` wait for the goroutine
+([mock-drift-audit.svg](diagrams/mock-drift-audit.svg)). The audit question
+was the same one used for the facade: *after `Stop` or `Close` returns, who
+owns the generator goroutine?*
+
+Two shared pieces now answer it once
+([mock-generator-seam.svg](diagrams/mock-generator-seam.svg)):
+
+- `facade.Generator` (`internal/probe/facade/generator.go`) owns the run:
+  run-once guard, ticker pacing, `MatchProcess` filtering (exact pid, comm
+  prefix), context-aware send, closing `Events()` exactly once, and the exit
+  handshake `close(ch) -> running=false -> cancel() -> close(done)` where
+  `done` is closed last. `Stop` cancels and waits for `done`, so when it
+  returns `IsRunning()` is false, `Events()` is closed and no goroutine is
+  left ([stop-handshake.svg](diagrams/stop-handshake.svg)). `Close` is
+  `Stop`, so a closed mock never leaves a live goroutine behind. A probe
+  package now supplies only its script: a `[]facade.Sample`, an interval and
+  an optional match; the six mock files shrank from 580 to 382 lines.
+- `facade.Probe` tracks the lifecycle in one explicit `state`
+  (`New`, `Ready`, `Running`, `Stopped`, `Closed`) instead of the booleans
+  `impl != nil` and `started`
+  ([probe-state-machine.svg](diagrams/probe-state-machine.svg)). `Start`
+  after `Stop` now says the probe is stopped, `Start` after `Close` says it
+  is closed, `Initialize` rejects a nil `Impl` returned by `NewImpl` instead
+  of panicking on `Configure`, and `Close` on a running probe stops the run
+  first, joins stop and close errors, releases the `Impl` exactly once and
+  cancels the run context even when `Impl.Stop` fails
+  ([close-stops-run.svg](diagrams/close-stops-run.svg)).
+
+Drift is caught by contract tests, not by reading six files: `Stop` must be
+synchronous and `Close` must stop the generator. The new
+`TestRegisteredProbesStopIsSynchronous` and
+`TestRegisteredProbesCloseStopsRunningGenerator` run those two invariants
+against every dry-run probe; seen as a matrix they turn a single probe's
+behaviour into a six-probe obligation
+([contract-matrix.svg](diagrams/contract-matrix.svg)). Before 0.14.23 both
+new columns failed for most probes.
 
 ### Encoders and constructors keep their contracts
 

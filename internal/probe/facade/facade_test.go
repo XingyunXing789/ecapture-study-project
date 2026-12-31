@@ -2,6 +2,7 @@ package facade
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -118,9 +119,10 @@ func TestFacadeLifecycle(t *testing.T) {
 // point: Impl is a probe-specific file and may forget; the facade owns the
 // cancellation contract.
 type ctxImpl struct {
-	ctx        context.Context
-	stopCalls  int
-	closeCalls int
+	ctx            context.Context
+	stopCalls      int
+	closeCalls     int
+	closeWhileLive bool
 }
 
 func (c *ctxImpl) Configure(domain.Configuration) {}
@@ -131,8 +133,12 @@ func (c *ctxImpl) Start(ctx context.Context, _ chan<- domain.Event) error {
 }
 
 func (c *ctxImpl) Stop(context.Context) error { c.stopCalls++; return nil }
-func (c *ctxImpl) Close() error               { c.closeCalls++; return nil }
-func (c *ctxImpl) IsRunning() bool            { return c.ctx != nil && c.ctx.Err() == nil }
+func (c *ctxImpl) Close() error {
+	c.closeCalls++
+	c.closeWhileLive = c.ctx != nil && c.ctx.Err() == nil
+	return nil
+}
+func (c *ctxImpl) IsRunning() bool { return c.ctx != nil && c.ctx.Err() == nil }
 
 // Stop must cancel the context handed to Impl.Start. Previously the
 // CancelCauseFunc created in Initialize was stored in a field nobody read:
@@ -211,5 +217,215 @@ func TestReInitializeReleasesPreviousImplAndRun(t *testing.T) {
 	// The new run is not started yet, and the old one must not be running.
 	if p.IsRunning() {
 		t.Fatal("probe should not report running before Start")
+	}
+}
+
+// A probe that was started and then closed must cancel its run context and
+// call Impl.Stop before Impl.Close. Releasing an Impl's resources while its
+// run is still alive is a use-after-close; before 0.14.23 Close only called
+// Impl.Close and left the run going.
+func TestCloseStopsRunningProbeBeforeReleasingImpl(t *testing.T) {
+	var impl *ctxImpl
+	p, err := New(Spec{
+		Name:   "x",
+		Buffer: 1,
+		NewImpl: func(bool) Impl {
+			impl = &ctxImpl{}
+			return impl
+		},
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if err := p.Initialize(context.Background(), stubConfig{}); err != nil {
+		t.Fatalf("Initialize: %v", err)
+	}
+	if err := p.Start(context.Background()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if err := p.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	select {
+	case <-impl.ctx.Done():
+	default:
+		t.Fatal("Close on a running probe did not cancel the run context")
+	}
+	if impl.stopCalls == 0 {
+		t.Error("Close did not call Impl.Stop before Impl.Close")
+	}
+	if impl.closeCalls != 1 {
+		t.Errorf("Impl.Close calls = %d, want 1", impl.closeCalls)
+	}
+	if impl.closeWhileLive {
+		t.Error("Impl.Close ran while its run context was still live: stop must come before close")
+	}
+	if p.IsRunning() {
+		t.Error("probe still reports running after Close")
+	}
+}
+
+// Stop and Close are idempotent, and a closed probe releases its Impl once:
+// a second Close must not call Impl.Close again.
+func TestCloseIsIdempotentAndReleasesImplOnce(t *testing.T) {
+	var impl *ctxImpl
+	p, err := New(Spec{
+		Name:   "x",
+		Buffer: 1,
+		NewImpl: func(bool) Impl {
+			impl = &ctxImpl{}
+			return impl
+		},
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if err := p.Initialize(context.Background(), stubConfig{}); err != nil {
+		t.Fatalf("Initialize: %v", err)
+	}
+	if err := p.Start(context.Background()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if err := p.Close(); err != nil {
+		t.Fatalf("first Close: %v", err)
+	}
+	if err := p.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	if err := p.Stop(context.Background()); err != nil {
+		t.Fatalf("Stop after Close: %v", err)
+	}
+	if impl.closeCalls != 1 {
+		t.Errorf("Impl.Close calls = %d, want 1 (Close must release the Impl only once)", impl.closeCalls)
+	}
+}
+
+// Start has to distinguish the states a probe can be in. Previously the
+// lifecycle was two booleans (impl, started), so a Start after Stop reported
+// "already started" and a Start after Close called into a released Impl.
+func TestStartAfterStopOrCloseNamesTheState(t *testing.T) {
+	p, err := New(Spec{
+		Name:    "x",
+		Buffer:  1,
+		NewImpl: func(bool) Impl { return &ctxImpl{} },
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if err := p.Initialize(context.Background(), stubConfig{}); err != nil {
+		t.Fatalf("Initialize: %v", err)
+	}
+	if err := p.Start(context.Background()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if err := p.Stop(context.Background()); err != nil {
+		t.Fatalf("Stop: %v", err)
+	}
+	if err := p.Start(context.Background()); err == nil || !strings.Contains(err.Error(), "stopped") {
+		t.Fatalf("Start after Stop = %v, want an error naming the stopped state", err)
+	}
+	if err := p.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if err := p.Start(context.Background()); err == nil || !strings.Contains(err.Error(), "closed") {
+		t.Fatalf("Start after Close = %v, want an error naming the closed state", err)
+	}
+	// A closed probe can be re-initialized and started again.
+	if err := p.Initialize(context.Background(), stubConfig{}); err != nil {
+		t.Fatalf("Initialize after Close: %v", err)
+	}
+	if err := p.Start(context.Background()); err != nil {
+		t.Fatalf("Start after re-Initialize: %v", err)
+	}
+	if err := p.Close(); err != nil {
+		t.Fatalf("final Close: %v", err)
+	}
+}
+
+// NewImpl is a user-supplied constructor: it can return nil (for example a
+// build without a platform implementation). Initialize used to call
+// Configure on that nil interface and panic; it must return an error instead.
+func TestInitializeRejectsNilImplementation(t *testing.T) {
+	p, err := New(Spec{
+		Name:    "x",
+		Buffer:  1,
+		NewImpl: func(bool) Impl { return nil },
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	var initErr error
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				t.Fatalf("Initialize panicked when NewImpl returned nil: %v", r)
+			}
+		}()
+		initErr = p.Initialize(context.Background(), stubConfig{})
+	}()
+	if initErr == nil {
+		t.Fatal("Initialize accepted a nil Impl")
+	}
+	if err := p.Start(context.Background()); err == nil {
+		t.Fatal("Start after a failed Initialize should fail")
+	}
+	if err := p.Stop(context.Background()); err != nil {
+		t.Fatalf("Stop after failed Initialize: %v", err)
+	}
+	if err := p.Close(); err != nil {
+		t.Fatalf("Close after failed Initialize: %v", err)
+	}
+}
+
+// errImpl fails both Stop and Close so the Close path can be checked for
+// error joining: a Close that hides either failure would report success while
+// the run failed to stop or the Impl failed to release its resources.
+type errImpl struct {
+	ctx      context.Context
+	stopErr  error
+	closeErr error
+}
+
+func (e *errImpl) Configure(domain.Configuration) {}
+func (e *errImpl) Start(ctx context.Context, _ chan<- domain.Event) error {
+	e.ctx = ctx
+	return nil
+}
+func (e *errImpl) Stop(context.Context) error { return e.stopErr }
+func (e *errImpl) Close() error               { return e.closeErr }
+func (e *errImpl) IsRunning() bool            { return e.ctx != nil && e.ctx.Err() == nil }
+
+func TestCloseOnRunningProbeJoinsStopAndCloseErrors(t *testing.T) {
+	stopErr := errors.New("stop failed")
+	closeErr := errors.New("close failed")
+	var impl *errImpl
+	p, err := New(Spec{
+		Name:   "x",
+		Buffer: 1,
+		NewImpl: func(bool) Impl {
+			impl = &errImpl{stopErr: stopErr, closeErr: closeErr}
+			return impl
+		},
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if err := p.Initialize(context.Background(), stubConfig{}); err != nil {
+		t.Fatalf("Initialize: %v", err)
+	}
+	if err := p.Start(context.Background()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	err = p.Close()
+	if !errors.Is(err, stopErr) || !errors.Is(err, closeErr) {
+		t.Fatalf("Close error = %v, want it to join both stop and close failures", err)
+	}
+	if impl.ctx.Err() == nil {
+		t.Error("Close did not cancel the run context when Impl.Stop failed")
+	}
+	// Even though Stop and Close failed, the Impl was released and a second
+	// Close must not report the same failures again.
+	if err := p.Close(); err != nil {
+		t.Errorf("second Close = %v, want nil (Impl already released)", err)
 	}
 }

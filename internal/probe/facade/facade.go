@@ -1,5 +1,6 @@
 // Package facade holds the probe lifecycle shared by the mock/eBPF probe
-// pairs (bash, zsh, tls, redis, mysql).
+// pairs (bash, zsh, tls, redis, mysql, gotls), plus the mock generator those
+// probes script their dry-run output with.
 //
 // Before this package existed, each of those probes carried its own copy of
 // the same ~110-line facade: channel-per-run, context cancellation on
@@ -13,6 +14,7 @@ package facade
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
@@ -53,6 +55,20 @@ type Spec struct {
 	NewImpl func(dryRun bool) Impl
 }
 
+// state is the explicit lifecycle position of a probe. The lifecycle used to
+// be encoded in two booleans (impl != nil, started), which could not tell
+// "running" apart from "stopped" or "closed": Start after Stop reported
+// "already started", and Start after Close called into a released Impl.
+type state uint8
+
+const (
+	stateNew state = iota
+	stateReady
+	stateRunning
+	stateStopped
+	stateClosed
+)
+
 // Probe is the reusable probe facade. A probe instance is reusable: every
 // Initialize starts a new run with a fresh Events() channel because the
 // previous generator closed the old one.
@@ -67,7 +83,7 @@ type Probe struct {
 	ctx     context.Context
 	cancel  context.CancelCauseFunc
 	stopRun func()
-	started bool
+	state   state
 }
 
 // New validates the spec and returns a probe ready to be registered in the
@@ -116,24 +132,36 @@ func (p *Probe) Initialize(ctx context.Context, cfg domain.Configuration) error 
 	// Each run owns a fresh channel: the generator of the previous run closed
 	// the old one, so reusing it would panic on the next send or close.
 	p.ch = make(chan domain.Event, p.spec.Buffer)
-	p.started = false
-	p.ctx, p.cancel = context.WithCancelCause(ctx)
 
 	dryRun := false
 	if dr, ok := cfg.(DryRunConfig); ok {
 		dryRun = dr.GetDryRun()
 	}
-	p.impl = p.spec.NewImpl(dryRun)
-	p.impl.Configure(cfg)
+	impl := p.spec.NewImpl(dryRun)
+	if impl == nil {
+		// New validated NewImpl itself, but the constructor can still return
+		// nil (for example a build with no implementation). Without this
+		// guard Configure panics on the nil interface.
+		p.state = stateNew
+		return fmt.Errorf("%s probe: NewImpl returned nil", p.spec.Name)
+	}
+	impl.Configure(cfg)
+	p.impl = impl
+	p.ctx, p.cancel = context.WithCancelCause(ctx)
+	p.state = stateReady
 	return nil
 }
 
 func (p *Probe) Start(ctx context.Context) error {
-	if p.impl == nil {
+	switch p.state {
+	case stateNew:
 		return fmt.Errorf("%s probe: not initialized", p.spec.Name)
-	}
-	if p.started {
+	case stateRunning:
 		return fmt.Errorf("%s probe: already started", p.spec.Name)
+	case stateStopped:
+		return fmt.Errorf("%s probe: stopped; call Initialize before starting again", p.spec.Name)
+	case stateClosed:
+		return fmt.Errorf("%s probe: closed; call Initialize before starting again", p.spec.Name)
 	}
 	// The run context follows both Start's ctx (caller cancellation) and the
 	// probe ctx from Initialize (Stop / re-Initialize). Without the second
@@ -150,17 +178,19 @@ func (p *Probe) Start(ctx context.Context) error {
 		return err
 	}
 	p.stopRun = finish
-	p.started = true
+	p.state = stateRunning
 	return nil
 }
 
 func (p *Probe) Events() <-chan domain.Event { return p.ch }
 
+// Stop cancels the run context, releases the context watch, and delegates to
+// Impl.Stop. It is safe before Initialize, after a failed Initialize, and
+// more than once; a stopped probe must be Initialize'd again before Start.
 func (p *Probe) Stop(ctx context.Context) error {
-	if p.cancel == nil {
-		return nil
+	if p.cancel != nil {
+		p.cancel(fmt.Errorf("%s probe: stopped", p.spec.Name))
 	}
-	p.cancel(fmt.Errorf("%s probe: stopped", p.spec.Name))
 	if p.stopRun != nil {
 		p.stopRun()
 		p.stopRun = nil
@@ -168,21 +198,41 @@ func (p *Probe) Stop(ctx context.Context) error {
 	if p.impl == nil {
 		return nil
 	}
+	if p.state == stateRunning || p.state == stateReady {
+		p.state = stateStopped
+	}
 	return p.impl.Stop(ctx)
 }
 
+// Close releases the probe. Closing a running probe stops its run first:
+// releasing an Impl's resources while its generator still writes into
+// Events() is a use-after-close (and with real eBPF objects it would use
+// unloaded maps). Close is idempotent and releases the Impl exactly once;
+// a closed probe must be Initialize'd again before Start.
 func (p *Probe) Close() error {
-	if p.impl == nil {
-		return nil
+	var errs []error
+	if p.state == stateRunning {
+		if err := p.Stop(context.Background()); err != nil {
+			errs = append(errs, fmt.Errorf("%s probe: close: stop run: %w", p.spec.Name, err))
+		}
 	}
-	return p.impl.Close()
+	if p.impl == nil {
+		if p.state != stateNew {
+			p.state = stateClosed
+		}
+		return errors.Join(errs...)
+	}
+	impl := p.impl
+	p.impl = nil
+	p.state = stateClosed
+	if err := impl.Close(); err != nil {
+		errs = append(errs, fmt.Errorf("%s probe: close: %w", p.spec.Name, err))
+	}
+	return errors.Join(errs...)
 }
 
 func (p *Probe) IsRunning() bool {
-	if p.impl == nil {
-		return false
-	}
-	return p.impl.IsRunning()
+	return p.state == stateRunning && p.impl != nil && p.impl.IsRunning()
 }
 
 // Compile-time proof that the facade satisfies the probe contract.

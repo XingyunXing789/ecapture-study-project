@@ -1,0 +1,91 @@
+<svg width="100%" viewBox="0 0 680 476" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Stop must mean stopped: cancel-and-return vs cancel-and-wait</title>
+<desc>Before 0.14.23 mock Stop only cancelled and returned while the generator goroutine was still live. The shared facade.Generator cancels, then waits for a done channel that is closed last on exit, so when Stop returns IsRunning is false, Events() is closed and no goroutine is left.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="476" fill="#ffffff"/>
+<text class="head" x="28" y="26">Stop must mean stopped: cancel-and-return vs cancel-and-wait</text>
+<text class="note" x="28" y="44">The same mock loop ran in six packages. A caller could not tell from Stop returning whether the goroutine was gone.</text>
+<g class="c-red"><rect class="nb" x="28" y="56" width="624" height="140" rx="8"/></g>
+<text class="nt" x="42" y="76">BEFORE 0.14.22 - mockImpl.Stop: cancel and return</text>
+<text class="ns" x="42" y="104">caller</text>
+<g class="c-gray"><rect class="nb" x="104" y="86" width="76" height="26" rx="5"/></g>
+<text class="cell" x="112" y="103">Stop()</text>
+<g class="c-gray"><rect class="nb" x="196" y="86" width="84" height="26" rx="5"/></g>
+<text class="cell" x="204" y="103">cancel()</text>
+<g class="c-gray"><rect class="nb" x="296" y="86" width="88" height="26" rx="5"/></g>
+<text class="cell" x="304" y="103">return nil</text>
+<g class="c-gray"><rect class="nb" x="408" y="86" width="130" height="26" rx="5"/></g>
+<text class="cell" x="416" y="103">Runner moves on</text>
+<line class="arr" x1="180" y1="99" x2="194" y2="99"/>
+<line class="arr" x1="280" y1="99" x2="294" y2="99"/>
+<line class="arr" x1="384" y1="99" x2="406" y2="99"/>
+<text class="ns" x="42" y="142">generator</text>
+<g class="c-gray"><rect class="nb" x="104" y="124" width="176" height="26" rx="5"/></g>
+<text class="cell" x="112" y="141">parked on tick or blocked send</text>
+<g class="c-gray"><rect class="nb" x="298" y="124" width="94" height="26" rx="5"/></g>
+<text class="cell" x="306" y="141">wakes later</text>
+<g class="c-gray"><rect class="nb" x="404" y="124" width="88" height="26" rx="5"/></g>
+<text class="cell" x="412" y="141">sends event</text>
+<g class="c-gray"><rect class="nb" x="504" y="124" width="134" height="26" rx="5"/></g>
+<text class="cell" x="512" y="141">closes ch, running=false</text>
+<line class="arr" x1="280" y1="137" x2="296" y2="137"/>
+<line class="arr" x1="392" y1="137" x2="402" y2="137"/>
+<line class="arr" x1="492" y1="137" x2="502" y2="137"/>
+<text class="ns" x="42" y="176">IsRunning can stay true, Events() still open, an event still arrives after Stop returned</text>
+<line class="arr" x1="340" y1="198" x2="340" y2="214"/>
+<text class="nt" x="352" y="211">replace fire-and-forget with a handshake</text>
+<g class="c-teal"><rect class="nb" x="28" y="218" width="624" height="164" rx="8"/></g>
+<text class="nt" x="42" y="238">AFTER 0.14.23 - facade.Generator.Stop: cancel, then wait for done</text>
+<text class="ns" x="42" y="266">caller</text>
+<g class="c-gray"><rect class="nb" x="104" y="248" width="72" height="26" rx="5"/></g>
+<text class="cell" x="112" y="265">Stop()</text>
+<g class="c-gray"><rect class="nb" x="188" y="248" width="78" height="26" rx="5"/></g>
+<text class="cell" x="196" y="265">cancel()</text>
+<g class="c-gray"><rect class="nb" x="278" y="248" width="104" height="26" rx="5"/></g>
+<text class="cell" x="286" y="265">wait for done</text>
+<g class="c-gray"><rect class="nb" x="394" y="248" width="138" height="26" rx="5"/></g>
+<text class="cell" x="402" y="265">return nil: stopped</text>
+<line class="arr" x1="176" y1="261" x2="186" y2="261"/>
+<line class="arr" x1="266" y1="261" x2="276" y2="261"/>
+<line class="arr" x1="382" y1="261" x2="392" y2="261"/>
+<text class="ns" x="42" y="316">generator</text>
+<g class="c-gray"><rect class="nb" x="104" y="298" width="112" height="26" rx="5"/></g>
+<text class="cell" x="112" y="315">wakes on cancel</text>
+<g class="c-gray"><rect class="nb" x="228" y="298" width="104" height="26" rx="5"/></g>
+<text class="cell" x="236" y="315">close(ch) once</text>
+<g class="c-gray"><rect class="nb" x="344" y="298" width="100" height="26" rx="5"/></g>
+<text class="cell" x="352" y="315">running=false</text>
+<g class="c-gray"><rect class="nb" x="456" y="298" width="150" height="26" rx="5"/></g>
+<text class="cell" x="464" y="315">cancel, close(done)</text>
+<line class="arr" x1="216" y1="311" x2="226" y2="311"/>
+<line class="arr" x1="332" y1="311" x2="342" y2="311"/>
+<line class="arr" x1="444" y1="311" x2="454" y2="311"/>
+<text class="ns" x="42" y="346">Exit defers run LIFO: close(ch) -&gt; running=false -&gt; cancel() -&gt; close(done); done closes last,</text>
+<text class="ns" x="42" y="362">so the caller waiting on done always observes a fully stopped generator.</text>
+<g class="c-green"><rect class="nb" x="28" y="396" width="624" height="30" rx="6"/></g>
+<text class="th" x="42" y="415">When Stop returns: IsRunning() == false  ·  Events() closed  ·  no generator goroutine left</text>
+<text class="note" x="28" y="446">The old window is gone: Stop returned while the loop was live, so any check after Stop was a race.</text>
+<text class="note" x="28" y="462">Cost: Stop blocks for at most one scheduler wake-up; a loop blocked on send unblocks at once via ctx.</text>
+</svg>

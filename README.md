@@ -56,7 +56,13 @@ Visual diagrams (SVG, rendered on GitHub): [layers](docs/diagrams/layers.svg) ·
 [CSV schema freeze](docs/diagrams/csv-schema-freeze.svg) ·
 [nil at the boundary](docs/diagrams/nil-at-the-boundary.svg) ·
 [last copy retires](docs/diagrams/last-copy-retires.svg) ·
-[share or standalone](docs/diagrams/share-or-standalone.svg).
+[share or standalone](docs/diagrams/share-or-standalone.svg) ·
+[mock drift audit](docs/diagrams/mock-drift-audit.svg) ·
+[stop handshake](docs/diagrams/stop-handshake.svg) ·
+[close stops run](docs/diagrams/close-stops-run.svg) ·
+[probe state machine](docs/diagrams/probe-state-machine.svg) ·
+[mock generator seam](docs/diagrams/mock-generator-seam.svg) ·
+[contract matrix](docs/diagrams/contract-matrix.svg).
 
 ## Phases
 

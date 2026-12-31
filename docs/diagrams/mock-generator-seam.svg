@@ -1,0 +1,95 @@
+<svg width="100%" viewBox="0 0 680 462" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Probe = script, facade = machinery: where the mock seam belongs</title>
+<desc>After 0.14.23 each of the six probe packages keeps only data: its samples, interval and optional filter. The goroutine rules live once in facade.Generator (128 lines) and the lifecycle state machine in facade.Probe (239 lines).</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="462" fill="#ffffff"/>
+<text class="head" x="28" y="26">Probe = script, facade = machinery: where the mock seam belongs</text>
+<text class="note" x="28" y="44">After 0.14.23 each probe package keeps only data; every goroutine rule lives once in facade.Generator.</text>
+<text class="th" x="28" y="68">per-probe packages: data only (382 lines, was 580)</text>
+<g class="c-gray">
+  <rect class="nb" x="28" y="80" width="142" height="44" rx="6"/>
+  <text class="nt" x="37" y="97">bash · 64 lines</text>
+  <text class="ns" x="37" y="112">5 samples · 300ms · pid/comm</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="178" y="80" width="142" height="44" rx="6"/>
+  <text class="nt" x="187" y="97">zsh · 64 lines</text>
+  <text class="ns" x="187" y="112">5 samples · 300ms · pid/comm</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="28" y="132" width="142" height="44" rx="6"/>
+  <text class="nt" x="37" y="149">tls · 66 lines</text>
+  <text class="ns" x="37" y="164">3 samples · 400ms · pid/comm</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="178" y="132" width="142" height="44" rx="6"/>
+  <text class="nt" x="187" y="149">mysql · 70 lines</text>
+  <text class="ns" x="187" y="164">3 samples · 400ms · default mysqld</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="28" y="184" width="142" height="44" rx="6"/>
+  <text class="nt" x="37" y="201">redis · 65 lines</text>
+  <text class="ns" x="37" y="216">4 samples · 350ms · default redis</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="178" y="184" width="142" height="44" rx="6"/>
+  <text class="nt" x="187" y="201">gotls · 53 lines</text>
+  <text class="ns" x="187" y="216">3 samples · 400ms · no filter</text>
+</g>
+<line class="arr" x1="324" y1="150" x2="356" y2="150"/>
+<text class="ns" x="326" y="166">Run()</text>
+<g class="c-amber">
+  <rect class="nb" x="28" y="240" width="292" height="62" rx="6"/>
+  <text class="nt" x="38" y="258">Before 0.14.23: each mock carried its own</text>
+  <text class="ns" x="38" y="272">ticker, filter match, cancel func,</text>
+  <text class="ns" x="38" y="286">running flag and close(ch): 580 lines</text>
+</g>
+<g class="c-teal">
+  <rect class="nb" x="360" y="80" width="292" height="172" rx="6"/>
+  <text class="nt" x="374" y="100">facade.Generator - 128 lines</text>
+  <text class="ns" x="374" y="116">input: Sample[] + interval + optional match</text>
+  <text class="ns" x="374" y="132">Run once: a second Run is rejected</text>
+  <text class="ns" x="374" y="148">ticker: one sample per interval</text>
+  <text class="ns" x="374" y="164">filter: MatchProcess (pid exact, comm prefix)</text>
+  <text class="ns" x="374" y="180">send selects on ctx: abandoned channel safe</text>
+  <text class="ns" x="374" y="196">exit: close(ch) once, running=false, cancel()</text>
+  <text class="ns" x="374" y="212">done closed last: the handshake for Stop</text>
+  <text class="ns" x="374" y="228">Stop: cancel(), then wait for done</text>
+  <text class="ns" x="374" y="244">Close: stops the run too</text>
+</g>
+<g class="c-blue">
+  <rect class="nb" x="360" y="260" width="292" height="118" rx="6"/>
+  <text class="nt" x="374" y="280">facade.Probe - 239 lines</text>
+  <text class="ns" x="374" y="296">states: New, Ready, Running, Stopped, Closed</text>
+  <text class="ns" x="374" y="312">Initialize: fresh ch, NewImpl; release old</text>
+  <text class="ns" x="374" y="328">Start: run ctx linked to caller + probe ctx</text>
+  <text class="ns" x="374" y="344">Stop: cancel ctx, impl.Stop</text>
+  <text class="ns" x="374" y="360">Close: stop if running, impl.Close once</text>
+</g>
+<text class="note" x="28" y="398">Mocks shrank 580 -&gt; 382 lines; the removed mechanics now live once in generator.go (128 lines),</text>
+<text class="note" x="28" y="414">and facade.go grew 189 -&gt; 239 lines for the state machine. Size is similar; the number of copies is not.</text>
+<text class="note" x="28" y="430">archtest rule 3 already let probes import internal/probe/facade; Generator uses domain and stdlib only.</text>
+<text class="note" x="28" y="446">Two types: Probe owns lifecycle and states; Generator owns one goroutine run. Separate tests, separate reasons.</text>
+</svg>

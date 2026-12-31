@@ -1,0 +1,123 @@
+<svg width="100%" viewBox="0 0 680 486" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Finding the gap: six mocks, one mechanism, three missing guarantees</title>
+<desc>Audit of the six mock implementations after 0.14.22. A matrix shows which lifecycle guarantees each copy provided: only gotls locked its cancel func and stopped its run in Close, and none of the six made Stop wait for the generator goroutine.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="486" fill="#ffffff"/>
+<text class="head" x="28" y="26">Finding the gap: six mocks, one mechanism, three missing guarantees</text>
+<text class="note" x="28" y="44">0.14.22 unified probe lifecycles in the facade; the mock generator below it was still copied per probe.</text>
+<g class="c-gray"><rect class="nb" x="28" y="56" width="624" height="26" rx="4"/></g>
+<text class="th" x="38" y="73">probe</text>
+<text class="th" x="104" y="73">lines</text>
+<text class="th" x="150" y="73">mutex on cancel</text>
+<text class="th" x="252" y="73">Close stops run</text>
+<text class="th" x="370" y="73">Stop waits</text>
+<text class="th" x="498" y="73">process filter</text>
+<g class="c-gray"><rect class="nb" x="28" y="82" width="624" height="26" rx="4"/></g>
+<text class="cell" x="38" y="99">bash</text>
+<text class="cell" x="104" y="99">107</text>
+<g class="c-red"><rect class="nb" x="150" y="86" width="88" height="18" rx="4"/></g>
+<text class="th" x="160" y="99">no</text>
+<g class="c-red"><rect class="nb" x="252" y="86" width="104" height="18" rx="4"/></g>
+<text class="th" x="262" y="99">no</text>
+<g class="c-red"><rect class="nb" x="370" y="86" width="108" height="18" rx="4"/></g>
+<text class="th" x="380" y="99">no</text>
+<text class="cell" x="498" y="99">pid/comm</text>
+<g class="c-gray"><rect class="nb" x="28" y="110" width="624" height="26" rx="4"/></g>
+<text class="cell" x="38" y="127">zsh</text>
+<text class="cell" x="104" y="127">107</text>
+<g class="c-red"><rect class="nb" x="150" y="114" width="88" height="18" rx="4"/></g>
+<text class="th" x="160" y="127">no</text>
+<g class="c-red"><rect class="nb" x="252" y="114" width="104" height="18" rx="4"/></g>
+<text class="th" x="262" y="127">no</text>
+<g class="c-red"><rect class="nb" x="370" y="114" width="108" height="18" rx="4"/></g>
+<text class="th" x="380" y="127">no</text>
+<text class="cell" x="498" y="127">pid/comm</text>
+<g class="c-gray"><rect class="nb" x="28" y="138" width="624" height="26" rx="4"/></g>
+<text class="cell" x="38" y="155">tls</text>
+<text class="cell" x="104" y="155">93</text>
+<g class="c-red"><rect class="nb" x="150" y="142" width="88" height="18" rx="4"/></g>
+<text class="th" x="160" y="155">no</text>
+<g class="c-red"><rect class="nb" x="252" y="142" width="104" height="18" rx="4"/></g>
+<text class="th" x="262" y="155">no</text>
+<g class="c-red"><rect class="nb" x="370" y="142" width="108" height="18" rx="4"/></g>
+<text class="th" x="380" y="155">no</text>
+<text class="cell" x="498" y="155">pid/comm</text>
+<g class="c-gray"><rect class="nb" x="28" y="166" width="624" height="26" rx="4"/></g>
+<text class="cell" x="38" y="183">mysql</text>
+<text class="cell" x="104" y="183">94</text>
+<g class="c-red"><rect class="nb" x="150" y="170" width="88" height="18" rx="4"/></g>
+<text class="th" x="160" y="183">no</text>
+<g class="c-red"><rect class="nb" x="252" y="170" width="104" height="18" rx="4"/></g>
+<text class="th" x="262" y="183">no</text>
+<g class="c-red"><rect class="nb" x="370" y="170" width="108" height="18" rx="4"/></g>
+<text class="th" x="380" y="183">no</text>
+<text class="cell" x="498" y="183">pid/comm (default mysqld)</text>
+<g class="c-gray"><rect class="nb" x="28" y="194" width="624" height="26" rx="4"/></g>
+<text class="cell" x="38" y="211">redis</text>
+<text class="cell" x="104" y="211">88</text>
+<g class="c-red"><rect class="nb" x="150" y="198" width="88" height="18" rx="4"/></g>
+<text class="th" x="160" y="211">no</text>
+<g class="c-red"><rect class="nb" x="252" y="198" width="104" height="18" rx="4"/></g>
+<text class="th" x="262" y="211">no</text>
+<g class="c-red"><rect class="nb" x="370" y="198" width="108" height="18" rx="4"/></g>
+<text class="th" x="380" y="211">no</text>
+<text class="cell" x="498" y="211">pid/comm (default redis)</text>
+<g class="c-gray"><rect class="nb" x="28" y="222" width="624" height="26" rx="4"/></g>
+<text class="cell" x="38" y="239">gotls</text>
+<text class="cell" x="104" y="239">91</text>
+<g class="c-green"><rect class="nb" x="150" y="226" width="88" height="18" rx="4"/></g>
+<text class="th" x="160" y="239">yes</text>
+<g class="c-green"><rect class="nb" x="252" y="226" width="104" height="18" rx="4"/></g>
+<text class="th" x="262" y="239">yes</text>
+<g class="c-red"><rect class="nb" x="370" y="226" width="108" height="18" rx="4"/></g>
+<text class="th" x="380" y="239">no</text>
+<text class="cell" x="498" y="239">none</text>
+<text class="note" x="28" y="272">Question asked of every copy: after Stop or Close returns, who owns the generator goroutine?</text>
+<g class="c-red">
+  <rect class="nb" x="28" y="286" width="196" height="72" rx="6"/>
+  <text class="nt" x="40" y="306">1 · Unsynchronised cancel</text>
+  <text class="ns" x="40" y="321">5 of 6: Start writes cancel,</text>
+  <text class="ns" x="40" y="336">Stop reads it, no lock</text>
+</g>
+<g class="c-red">
+  <rect class="nb" x="242" y="286" width="196" height="72" rx="6"/>
+  <text class="nt" x="254" y="306">2 · Close does not stop</text>
+  <text class="ns" x="254" y="321">5 of 6: Close() returns nil;</text>
+  <text class="ns" x="254" y="336">generator outlives the probe</text>
+</g>
+<g class="c-red">
+  <rect class="nb" x="456" y="286" width="196" height="72" rx="6"/>
+  <text class="nt" x="468" y="306">3 · Stop returns early</text>
+  <text class="ns" x="468" y="321">6 of 6: cancel() then return;</text>
+  <text class="ns" x="468" y="336">loop still live afterwards</text>
+</g>
+<text class="note" x="28" y="386">One missing seam, not six unrelated bugs: the same goroutine mechanics were retyped per probe.</text>
+<text class="note" x="28" y="401">gotls, the newest copy, alone had a lock and a Close that stops - behavior depended on the probe.</text>
+<text class="note" x="28" y="416">Per-probe tests each exercised one mock; no test asserted the stop/close contract across all six.</text>
+<g class="c-blue">
+  <rect class="nb" x="28" y="442" width="624" height="30" rx="6"/>
+  <text class="nt" x="42" y="461">The gap is found by asking the contract question of every implementation, not by reading one file.</text>
+</g>
+</svg>

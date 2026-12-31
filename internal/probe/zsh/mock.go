@@ -2,22 +2,20 @@ package zsh
 
 import (
 	"context"
-	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
+	"github.com/XingyunXing789/ecapture-study-project/internal/probe/facade"
 )
 
-// mockImpl generates synthetic events (works on any platform).
-// It honors the --pid/--comm filter the same way the kernel program does,
-// so dry-run behaves like a real capture.
+// mockImpl generates synthetic zsh commands (works on any platform).
+// The run machinery lives in facade.Generator; this file only declares the
+// script: the simulated process, the sample commands and the pace.
 type mockImpl struct {
-	pid     uint64
-	comm    string
-	running atomic.Bool
-	cancel  context.CancelFunc
-	tick    time.Duration // optional override for tests
+	pid  uint64
+	comm string
+	tick time.Duration // optional pace override for tests
+	gen  facade.Generator
 }
 
 // Configure stores the --pid/--comm filter values.
@@ -28,80 +26,39 @@ func (m *mockImpl) Configure(cfg domain.Configuration) {
 	}
 }
 
-// matches mirrors the kernel-side skip_event: exact pid, comm prefix.
-func (m *mockImpl) matches(pid uint32, comm string) bool {
-	if m.pid != 0 && uint64(pid) != m.pid {
-		return false
-	}
-	if m.comm != "" && !strings.HasPrefix(comm, m.comm) {
-		return false
-	}
-	return true
-}
-
 func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
-	runCtx, cancel := context.WithCancel(ctx)
-	m.cancel = cancel
-	m.running.Store(true)
-	go func() {
-		defer cancel()
-		m.loop(runCtx, ch)
-	}()
-	return nil
-}
-
-func (m *mockImpl) loop(ctx context.Context, ch chan<- domain.Event) {
-	defer m.running.Store(false)
-	// Close the channel when the sample is exhausted or ctx is cancelled so
-	// the dispatcher and CLI terminate instead of waiting forever.
-	defer close(ch)
-	sample := []string{
+	// comm matches what bpf_get_current_comm reports ("zsh"), not the
+	// executable path, so --comm behaves identically in dry-run.
+	const (
+		pid  = uint32(4242)
+		comm = "zsh"
+	)
+	cmds := []string{
 		"ls -la",
 		"git status --short",
 		"docker ps --format '{{.Names}}'",
 		"grep -rn \"TODO\" internal/ | head",
 		"echo captured-by-zsh-mock-probe",
 	}
+	samples := make([]facade.Sample, len(cmds))
+	for i, cmd := range cmds {
+		samples[i] = facade.Sample{
+			PID:  pid,
+			Comm: comm,
+			New: func(at time.Time) domain.Event {
+				return &Event{at: at, pid: pid, comm: comm, command: cmd}
+			},
+		}
+	}
 	interval := m.tick
 	if interval <= 0 {
 		interval = 300 * time.Millisecond
 	}
-	tick := time.NewTicker(interval)
-	defer tick.Stop()
-	for _, cmd := range sample {
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-			// comm matches what bpf_get_current_comm reports ("zsh"), not
-			// the executable path, so --comm behaves identically in dry-run.
-			const pid = uint32(4242)
-			const comm = "zsh"
-			if !m.matches(pid, comm) {
-				continue
-			}
-			ev := &Event{
-				at:      time.Now(),
-				pid:     pid,
-				comm:    comm,
-				command: cmd,
-			}
-			select {
-			case ch <- ev:
-			case <-ctx.Done():
-				return
-			}
-		}
-	}
+	return m.gen.Run(ctx, ch, interval, func(p uint32, c string) bool {
+		return facade.MatchProcess(m.pid, m.comm, p, c)
+	}, samples)
 }
 
-func (m *mockImpl) Stop(ctx context.Context) error {
-	if m.cancel != nil {
-		m.cancel()
-	}
-	return nil
-}
-
-func (m *mockImpl) Close() error { return nil }
-
-func (m *mockImpl) IsRunning() bool { return m.running.Load() }
+func (m *mockImpl) Stop(ctx context.Context) error { return m.gen.Stop(ctx) }
+func (m *mockImpl) Close() error                   { return m.gen.Close() }
+func (m *mockImpl) IsRunning() bool                { return m.gen.IsRunning() }

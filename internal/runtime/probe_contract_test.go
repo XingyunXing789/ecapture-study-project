@@ -257,3 +257,111 @@ func TestRegisteredProbesRejectNilConfig(t *testing.T) {
 		})
 	}
 }
+
+// TestRegisteredProbesCloseStopsRunningGenerator closes a started probe
+// without calling Stop first. domain.Probe says Close releases the probe's
+// resources; a generator that keeps running after Close writes into a probe
+// that is gone (and in a real eBPF Impl would use unloaded maps). Every mock
+// waits one tick (300-400ms) before its first sample, so only an
+// implementation whose Close actually cancels the run can close Events()
+// within the 150ms budget below. gotls's own mock happened to stop in Close;
+// the other five only closed their Impl and left the generator alive.
+func TestRegisteredProbesCloseStopsRunningGenerator(t *testing.T) {
+	types := []factory.ProbeType{
+		factory.ProbeTypeBash,
+		factory.ProbeTypeGoTLS,
+		factory.ProbeTypeMySQL,
+		factory.ProbeTypeRedis,
+		factory.ProbeTypeTLS,
+		factory.ProbeTypeZsh,
+	}
+	for _, pt := range types {
+		t.Run(string(pt), func(t *testing.T) {
+			p, err := factory.CreateProbe(pt)
+			if err != nil {
+				t.Fatalf("CreateProbe(%q): %v", pt, err)
+			}
+			cfg := &config.CommonConfig{OutputFormat: "text", DryRun: true}
+			if err := p.Initialize(context.Background(), cfg); err != nil {
+				t.Fatalf("Initialize: %v", err)
+			}
+			if err := p.Start(context.Background()); err != nil {
+				t.Fatalf("Start: %v", err)
+			}
+			if err := p.Close(); err != nil {
+				t.Fatalf("Close: %v", err)
+			}
+			if p.IsRunning() {
+				t.Error("probe reports running immediately after Close returned")
+			}
+			budget := time.After(150 * time.Millisecond)
+			for {
+				select {
+				case _, ok := <-p.Events():
+					if !ok {
+						return
+					}
+					t.Error("event delivered after Close: generator outlived the probe")
+					return
+				case <-budget:
+					t.Fatal("Events() was not closed within 150ms of Close: generator still running")
+				}
+			}
+		})
+	}
+}
+
+// TestRegisteredProbesStopIsSynchronous verifies that when Stop returns, the
+// probe has actually stopped: IsRunning is false and no generator goroutine
+// is left to emit into Events(). Before 0.14.23 each mock's Stop only called
+// cancel() and returned while the loop was still live, so the probe could
+// report running after Stop returned.
+func TestRegisteredProbesStopIsSynchronous(t *testing.T) {
+	types := []factory.ProbeType{
+		factory.ProbeTypeBash,
+		factory.ProbeTypeGoTLS,
+		factory.ProbeTypeMySQL,
+		factory.ProbeTypeRedis,
+		factory.ProbeTypeTLS,
+		factory.ProbeTypeZsh,
+	}
+	for _, pt := range types {
+		t.Run(string(pt), func(t *testing.T) {
+			p, err := factory.CreateProbe(pt)
+			if err != nil {
+				t.Fatalf("CreateProbe(%q): %v", pt, err)
+			}
+			cfg := &config.CommonConfig{OutputFormat: "text", DryRun: true}
+			if err := p.Initialize(context.Background(), cfg); err != nil {
+				t.Fatalf("Initialize: %v", err)
+			}
+			if err := p.Start(context.Background()); err != nil {
+				t.Fatalf("Start: %v", err)
+			}
+			// Wait for one sample so the generator goroutine has definitely
+			// been scheduled and is parked on its ticker.
+			select {
+			case _, ok := <-p.Events():
+				if !ok {
+					t.Fatal("Events() closed before delivering a sample")
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatal("timed out waiting for a sample")
+			}
+			if err := p.Stop(context.Background()); err != nil {
+				t.Fatalf("Stop: %v", err)
+			}
+			if p.IsRunning() {
+				t.Error("probe still reports running after Stop returned")
+			}
+			select {
+			case _, ok := <-p.Events():
+				if ok {
+					t.Error("Stop returned but the generator is still delivering events")
+				}
+			default:
+				t.Fatal("Stop returned but Events() is still open: generator has not exited")
+			}
+		})
+	}
+}

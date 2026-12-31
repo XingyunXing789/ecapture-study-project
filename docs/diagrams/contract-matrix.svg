@@ -1,0 +1,134 @@
+<svg width="100%" viewBox="0 0 680 462" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Turning one mock's behavior into a six-probe contract</title>
+<desc>Contract test matrix in internal/runtime. Rows are the registered probes, columns are invariants asserted for every probe. The two right columns were added in 0.14.23: Stop sync and Close stops run. hello is n/a for mock-only rows.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="462" fill="#ffffff"/>
+<text class="head" x="28" y="26">Turning one mock's behavior into a six-probe contract</text>
+<text class="note" x="28" y="44">Each invariant is one test in internal/runtime over all probes; new columns expose drift where it is cheapest.</text>
+<g class="c-gray"><rect class="nb" x="28" y="56" width="624" height="28" rx="4"/></g>
+<text class="th" x="38" y="74">probe</text>
+<text class="th" x="122" y="74">uninit-safe</text>
+<text class="th" x="218" y="74">nil config</text>
+<text class="th" x="302" y="74">reuse runs</text>
+<text class="th" x="394" y="74">Stop sync (new)</text>
+<text class="th" x="514" y="74">Close stops run (new)</text>
+<g class="c-gray"><rect class="nb" x="28" y="84" width="624" height="24" rx="4"/></g>
+<text class="cell" x="38" y="100">bash</text>
+<g class="c-green"><rect class="nb" x="116" y="87" width="88" height="18" rx="4"/></g>
+<text class="cell" x="124" y="100">yes</text>
+<g class="c-green"><rect class="nb" x="212" y="87" width="76" height="18" rx="4"/></g>
+<text class="cell" x="220" y="100">yes</text>
+<g class="c-green"><rect class="nb" x="296" y="87" width="84" height="18" rx="4"/></g>
+<text class="cell" x="304" y="100">yes</text>
+<g class="c-green"><rect class="nb" x="388" y="87" width="112" height="18" rx="4"/></g>
+<text class="cell" x="396" y="100">yes</text>
+<g class="c-green"><rect class="nb" x="508" y="87" width="140" height="18" rx="4"/></g>
+<text class="cell" x="516" y="100">yes</text>
+<g class="c-gray"><rect class="nb" x="28" y="110" width="624" height="24" rx="4"/></g>
+<text class="cell" x="38" y="126">zsh</text>
+<g class="c-green"><rect class="nb" x="116" y="113" width="88" height="18" rx="4"/></g>
+<text class="cell" x="124" y="126">yes</text>
+<g class="c-green"><rect class="nb" x="212" y="113" width="76" height="18" rx="4"/></g>
+<text class="cell" x="220" y="126">yes</text>
+<g class="c-green"><rect class="nb" x="296" y="113" width="84" height="18" rx="4"/></g>
+<text class="cell" x="304" y="126">yes</text>
+<g class="c-green"><rect class="nb" x="388" y="113" width="112" height="18" rx="4"/></g>
+<text class="cell" x="396" y="126">yes</text>
+<g class="c-green"><rect class="nb" x="508" y="113" width="140" height="18" rx="4"/></g>
+<text class="cell" x="516" y="126">yes</text>
+<g class="c-gray"><rect class="nb" x="28" y="136" width="624" height="24" rx="4"/></g>
+<text class="cell" x="38" y="152">tls</text>
+<g class="c-green"><rect class="nb" x="116" y="139" width="88" height="18" rx="4"/></g>
+<text class="cell" x="124" y="152">yes</text>
+<g class="c-green"><rect class="nb" x="212" y="139" width="76" height="18" rx="4"/></g>
+<text class="cell" x="220" y="152">yes</text>
+<g class="c-green"><rect class="nb" x="296" y="139" width="84" height="18" rx="4"/></g>
+<text class="cell" x="304" y="152">yes</text>
+<g class="c-green"><rect class="nb" x="388" y="139" width="112" height="18" rx="4"/></g>
+<text class="cell" x="396" y="152">yes</text>
+<g class="c-green"><rect class="nb" x="508" y="139" width="140" height="18" rx="4"/></g>
+<text class="cell" x="516" y="152">yes</text>
+<g class="c-gray"><rect class="nb" x="28" y="162" width="624" height="24" rx="4"/></g>
+<text class="cell" x="38" y="178">mysql</text>
+<g class="c-green"><rect class="nb" x="116" y="165" width="88" height="18" rx="4"/></g>
+<text class="cell" x="124" y="178">yes</text>
+<g class="c-green"><rect class="nb" x="212" y="165" width="76" height="18" rx="4"/></g>
+<text class="cell" x="220" y="178">yes</text>
+<g class="c-green"><rect class="nb" x="296" y="165" width="84" height="18" rx="4"/></g>
+<text class="cell" x="304" y="178">yes</text>
+<g class="c-green"><rect class="nb" x="388" y="165" width="112" height="18" rx="4"/></g>
+<text class="cell" x="396" y="178">yes</text>
+<g class="c-green"><rect class="nb" x="508" y="165" width="140" height="18" rx="4"/></g>
+<text class="cell" x="516" y="178">yes</text>
+<g class="c-gray"><rect class="nb" x="28" y="188" width="624" height="24" rx="4"/></g>
+<text class="cell" x="38" y="204">redis</text>
+<g class="c-green"><rect class="nb" x="116" y="191" width="88" height="18" rx="4"/></g>
+<text class="cell" x="124" y="204">yes</text>
+<g class="c-green"><rect class="nb" x="212" y="191" width="76" height="18" rx="4"/></g>
+<text class="cell" x="220" y="204">yes</text>
+<g class="c-green"><rect class="nb" x="296" y="191" width="84" height="18" rx="4"/></g>
+<text class="cell" x="304" y="204">yes</text>
+<g class="c-green"><rect class="nb" x="388" y="191" width="112" height="18" rx="4"/></g>
+<text class="cell" x="396" y="204">yes</text>
+<g class="c-green"><rect class="nb" x="508" y="191" width="140" height="18" rx="4"/></g>
+<text class="cell" x="516" y="204">yes</text>
+<g class="c-gray"><rect class="nb" x="28" y="214" width="624" height="24" rx="4"/></g>
+<text class="cell" x="38" y="230">gotls</text>
+<g class="c-green"><rect class="nb" x="116" y="217" width="88" height="18" rx="4"/></g>
+<text class="cell" x="124" y="230">yes</text>
+<g class="c-green"><rect class="nb" x="212" y="217" width="76" height="18" rx="4"/></g>
+<text class="cell" x="220" y="230">yes</text>
+<g class="c-green"><rect class="nb" x="296" y="217" width="84" height="18" rx="4"/></g>
+<text class="cell" x="304" y="230">yes</text>
+<g class="c-green"><rect class="nb" x="388" y="217" width="112" height="18" rx="4"/></g>
+<text class="cell" x="396" y="230">yes</text>
+<g class="c-green"><rect class="nb" x="508" y="217" width="140" height="18" rx="4"/></g>
+<text class="cell" x="516" y="230">yes</text>
+<g class="c-gray"><rect class="nb" x="28" y="240" width="624" height="24" rx="4"/></g>
+<text class="cell" x="38" y="256">hello</text>
+<g class="c-green"><rect class="nb" x="116" y="243" width="88" height="18" rx="4"/></g>
+<text class="cell" x="124" y="256">yes</text>
+<g class="c-green"><rect class="nb" x="212" y="243" width="76" height="18" rx="4"/></g>
+<text class="cell" x="220" y="256">yes</text>
+<g class="c-gray"><rect class="nb" x="296" y="243" width="84" height="18" rx="4"/></g>
+<text class="cell" x="304" y="256">n/a</text>
+<g class="c-gray"><rect class="nb" x="388" y="243" width="112" height="18" rx="4"/></g>
+<text class="cell" x="396" y="256">n/a</text>
+<g class="c-gray"><rect class="nb" x="508" y="243" width="140" height="18" rx="4"/></g>
+<text class="cell" x="516" y="256">n/a</text>
+<g class="c-gray">
+  <rect class="nb" x="28" y="280" width="624" height="100" rx="6"/>
+  <text class="nt" x="42" y="298">contract tests in internal/runtime (one test, subtests for every probe)</text>
+</g>
+<text class="mono" x="42" y="314">TestRegisteredProbesHonorUninitializedLifecycle    all 7 probes</text>
+<text class="mono" x="42" y="329">TestRegisteredProbesRejectNilConfig                all 7 probes</text>
+<text class="mono" x="42" y="344">TestRegisteredProbesCanBeReusedAcrossRuns           6 mock probes</text>
+<text class="mono" x="42" y="359">TestRegisteredProbesStopIsSynchronous      (new)    6 mock probes</text>
+<text class="mono" x="42" y="374">TestRegisteredProbesCloseStopsRunningGenerator (new) 6 mock probes</text>
+<text class="note" x="28" y="400">Why 150 ms? Every mock waits 300-400 ms before its first sample; only a real stop can close Events() sooner.</text>
+<text class="note" x="28" y="416">Before 0.14.23 the last two columns held for gotls only (Close stops) and for none (Stop sync).</text>
+<text class="note" x="28" y="432">Per-probe tests prove the mechanism; these contract tests prove every probe is wired to it.</text>
+<text class="note" x="28" y="448">hello is n/a for mock-only rows: it is a kernel-only probe and keeps its own lifecycle on purpose.</text>
+</svg>
