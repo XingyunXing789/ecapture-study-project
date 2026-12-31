@@ -36,6 +36,12 @@ Full map, diagrams, the executable dependency rules, and a step-by-step
 Design of the next milestone (real gotls probe):
 [docs/gotls-design.md](docs/gotls-design.md).
 
+Visual diagrams (SVG, rendered on GitHub): [layers](docs/diagrams/layers.svg) ·
+[self-registration](docs/diagrams/probe-registration.svg) ·
+[run lifecycle](docs/diagrams/run-lifecycle.svg) ·
+[data flow](docs/diagrams/dataflow.svg) ·
+[CI quality gates](docs/diagrams/quality-gates.svg).
+
 ## Phases
 
 | Phase | Scope | Status |
@@ -71,6 +77,7 @@ Beyond the original plan:
 | Architecture doc with diagrams ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) | ✅ |
 | Architecture conformance tests: module boundaries enforced in CI | ✅ |
 | eBPF object ↔ Go contract test on Linux CI (C/Go name mismatch caught early) | ✅ |
+| SVG architecture diagrams in `docs/diagrams/` (layers, self-registration, lifecycle, data flow, CI gates) | ✅ |
 
 ## Usage
 

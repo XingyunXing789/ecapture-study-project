@@ -1,0 +1,53 @@
+<svg width="100%" viewBox="0 0 680 416" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Lifecycle of one run</title>
+<desc>Six steps: validate config, open output file, create and initialize probe, start probe, dispatch, stop and close. Each step lists its cleanup responsibility.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 500; fill: var(--node-text); }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; fill: #424a53; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="416" fill="#ffffff"/>
+<g class="c-blue">
+  <rect class="nb" x="40" y="40" width="210" height="42" rx="8"/>
+  <text class="nt" x="145" y="61" text-anchor="middle" dominant-baseline="central">1 · Validate config</text>
+</g>
+<text class="note" x="262" y="61" dominant-baseline="central">validate --comm / --filter / --output first; failure creates nothing</text>
+<line class="arr" x1="145" y1="82" x2="145" y2="96"/>
+<g class="c-blue">
+  <rect class="nb" x="40" y="98" width="210" height="42" rx="8"/>
+  <text class="nt" x="145" y="119" text-anchor="middle" dominant-baseline="central">2 · Open output file</text>
+</g>
+<text class="note" x="262" y="119" dominant-baseline="central">defer Close; Close is idempotent (dispatcher and runner both close)</text>
+<line class="arr" x1="145" y1="140" x2="145" y2="154"/>
+<g class="c-blue">
+  <rect class="nb" x="40" y="156" width="210" height="42" rx="8"/>
+  <text class="nt" x="145" y="177" text-anchor="middle" dominant-baseline="central">3 · Create + Initialize probe</text>
+</g>
+<text class="note" x="262" y="177" dominant-baseline="central">Initialize success → Close guaranteed, even when Start fails</text>
+<line class="arr" x1="145" y1="198" x2="145" y2="212"/>
+<g class="c-blue">
+  <rect class="nb" x="40" y="214" width="210" height="42" rx="8"/>
+  <text class="nt" x="145" y="235" text-anchor="middle" dominant-baseline="central">4 · Start probe</text>
+</g>
+<text class="note" x="262" y="235" dominant-baseline="central">Stop only after Start; uninitialized or double Start errors</text>
+<line class="arr" x1="145" y1="256" x2="145" y2="270"/>
+<g class="c-teal">
+  <rect class="nb" x="40" y="272" width="210" height="42" rx="8"/>
+  <text class="nt" x="145" y="293" text-anchor="middle" dominant-baseline="central">5 · Dispatcher loop</text>
+</g>
+<text class="note" x="262" y="293" dominant-baseline="central">--filter drops non-matches; --max-events cancels ctx at limit</text>
+<line class="arr" x1="145" y1="314" x2="145" y2="328"/>
+<g class="c-blue">
+  <rect class="nb" x="40" y="330" width="210" height="42" rx="8"/>
+  <text class="nt" x="145" y="351" text-anchor="middle" dominant-baseline="central">6 · Stop → Close</text>
+</g>
+<text class="note" x="262" y="351" dominant-baseline="central">Stop drains → Close → writer.Close; stats printed on exit</text>
+</svg>

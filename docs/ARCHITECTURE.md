@@ -9,6 +9,19 @@ change — so that "add a feature" means "add a module", not "rewrite everything
 > [gojue/ecapture](https://github.com/gojue/ecapture) (by CFC4N) independently.
 > The goal is to understand the architecture, not to copy the code.
 
+## Diagrams
+
+Self-contained SVGs under `docs/diagrams/` — the same picture for every reader,
+no rendering toolchain required:
+
+| Diagram | What it answers |
+|---|---|
+| [layers.svg](diagrams/layers.svg) | Which layer owns what, and why arrows point down only |
+| [probe-registration.svg](diagrams/probe-registration.svg) | Why probes import the factory instead of the reverse (inversion of control) |
+| [run-lifecycle.svg](diagrams/run-lifecycle.svg) | The six steps of one run and who cleans up at each step |
+| [dataflow.svg](diagrams/dataflow.svg) | How one kernel event becomes text, JSON, CSV or a pcapng frame |
+| [quality-gates.svg](diagrams/quality-gates.svg) | The five CI gates every change must pass |
+
 ## The problem this architecture solves
 
 The naive way to build an eBPF capture tool is one directory with a `main.go`

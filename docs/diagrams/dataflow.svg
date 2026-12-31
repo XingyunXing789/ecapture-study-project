@@ -1,0 +1,55 @@
+<svg width="100%" viewBox="0 0 680 390" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Data flow: kernel event to output</title>
+<desc>Five stages: eBPF programs, ringbuf read and decode, domain.Event, dispatcher, encoder and writer.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 500; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; fill: var(--node-text-sub); }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; fill: #424a53; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="390" fill="#ffffff"/>
+<g class="c-blue">
+  <rect class="nb" x="40" y="40" width="260" height="46" rx="8"/>
+  <text class="nt" x="170" y="58" text-anchor="middle" dominant-baseline="central">kern/*.c eBPF programs</text>
+  <text class="ns" x="170" y="75" text-anchor="middle" dominant-baseline="central">uprobe / tracepoint capture</text>
+</g>
+<text class="note" x="318" y="63" dominant-baseline="central">kernel-side --pid / --comm filter (filter_cfg map)</text>
+<line class="arr" x1="170" y1="86" x2="170" y2="104"/>
+<g class="c-blue">
+  <rect class="nb" x="40" y="106" width="260" height="46" rx="8"/>
+  <text class="nt" x="170" y="124" text-anchor="middle" dominant-baseline="central">ringbuf → bpf_linux.go</text>
+  <text class="ns" x="170" y="141" text-anchor="middle" dominant-baseline="central">read ring buffer, decode</text>
+</g>
+<text class="note" x="318" y="129" dominant-baseline="central">non-Linux builds use mock (--dry-run samples)</text>
+<line class="arr" x1="170" y1="152" x2="170" y2="170"/>
+<g class="c-blue">
+  <rect class="nb" x="40" y="172" width="260" height="46" rx="8"/>
+  <text class="nt" x="170" y="190" text-anchor="middle" dominant-baseline="central">domain.Event</text>
+  <text class="ns" x="170" y="207" text-anchor="middle" dominant-baseline="central">Fields() · Payload() · Direction()</text>
+</g>
+<text class="note" x="318" y="186" dominant-baseline="central">text/json/csv render from Fields()</text>
+<text class="note" x="318" y="203" dominant-baseline="central">pcapng reads only Payload()/Direction() (StreamChunk)</text>
+<line class="arr" x1="170" y1="218" x2="170" y2="236"/>
+<g class="c-blue">
+  <rect class="nb" x="40" y="238" width="260" height="46" rx="8"/>
+  <text class="nt" x="170" y="256" text-anchor="middle" dominant-baseline="central">Dispatcher</text>
+  <text class="ns" x="170" y="273" text-anchor="middle" dominant-baseline="central">--filter · --max-events · stats</text>
+</g>
+<text class="note" x="318" y="261" dominant-baseline="central">--filter drops non-matches; --max-events cancels ctx</text>
+<line class="arr" x1="170" y1="284" x2="170" y2="302"/>
+<g class="c-teal">
+  <rect class="nb" x="40" y="304" width="260" height="46" rx="8"/>
+  <text class="nt" x="170" y="322" text-anchor="middle" dominant-baseline="central">Encoder → Writer</text>
+  <text class="ns" x="170" y="339" text-anchor="middle" dominant-baseline="central">text · json · csv · pcapng</text>
+</g>
+<text class="note" x="318" y="318" dominant-baseline="central">stdout or file; pcapng builds IPv4/TCP frames</text>
+<text class="note" x="318" y="335" dominant-baseline="central">Wireshark follow-stream shows plaintext</text>
+</svg>

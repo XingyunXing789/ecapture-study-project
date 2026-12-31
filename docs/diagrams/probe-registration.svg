@@ -1,0 +1,72 @@
+<svg width="100%" viewBox="0 0 680 404" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Probe self-registration (inversion of control)</title>
+<desc>Left: probes register themselves with the factory via init, so a new probe needs zero framework changes. Right: a factory importing every probe must be edited for every new module.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 500; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 500; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; fill: var(--node-text-sub); }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .foot { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .div { stroke: #d0d7de; stroke-width: 0.8; stroke-dasharray: 4 4; }
+  </style>
+</defs>
+<rect width="680" height="404" fill="#ffffff"/>
+<text class="head" x="40" y="52">Today: modules register themselves (IoC)</text>
+<text class="head" x="370" y="52">Opposite: factory imports every probe</text>
+<line class="div" x1="340" y1="40" x2="340" y2="370"/>
+<g class="c-green">
+  <rect class="nb" x="40" y="64" width="270" height="54" rx="8"/>
+  <text class="nt" x="175" y="82" text-anchor="middle" dominant-baseline="central">cli/cmd blank-imports probe/bash</text>
+  <text class="ns" x="175" y="101" text-anchor="middle" dominant-baseline="central">import _ "…/probe/bash" (runs init)</text>
+</g>
+<line class="arr" x1="175" y1="118" x2="175" y2="134"/>
+<g class="c-green">
+  <rect class="nb" x="40" y="136" width="270" height="54" rx="8"/>
+  <text class="nt" x="175" y="154" text-anchor="middle" dominant-baseline="central">package init() runs at startup</text>
+  <text class="ns" x="175" y="173" text-anchor="middle" dominant-baseline="central">factory.RegisterProbe("bash", NewProbe)</text>
+</g>
+<line class="arr" x1="175" y1="190" x2="175" y2="206"/>
+<g class="c-green">
+  <rect class="nb" x="40" y="208" width="270" height="54" rx="8"/>
+  <text class="nt" x="175" y="226" text-anchor="middle" dominant-baseline="central">internal/factory registry</text>
+  <text class="ns" x="175" y="245" text-anchor="middle" dominant-baseline="central">map[name] → constructor</text>
+</g>
+<line class="arr" x1="175" y1="262" x2="175" y2="278"/>
+<g class="c-green">
+  <rect class="nb" x="40" y="280" width="270" height="54" rx="8"/>
+  <text class="nt" x="175" y="298" text-anchor="middle" dominant-baseline="central">runtime creates and drives probes</text>
+  <text class="ns" x="175" y="317" text-anchor="middle" dominant-baseline="central">CreateProbe("bash") → domain.Probe</text>
+</g>
+<g class="c-red">
+  <rect class="nb" x="370" y="64" width="270" height="54" rx="8"/>
+  <text class="nt" x="505" y="82" text-anchor="middle" dominant-baseline="central">factory.go imports every probe</text>
+  <text class="ns" x="505" y="101" text-anchor="middle" dominant-baseline="central">import …/probe/bash, zsh, tls…</text>
+</g>
+<line class="arr" x1="505" y1="118" x2="505" y2="134"/>
+<g class="c-red">
+  <rect class="nb" x="370" y="136" width="270" height="54" rx="8"/>
+  <text class="nt" x="505" y="154" text-anchor="middle" dominant-baseline="central">hard-coded switch in the factory</text>
+  <text class="ns" x="505" y="173" text-anchor="middle" dominant-baseline="central">case "bash": return bash.New(...)</text>
+</g>
+<line class="arr" x1="505" y1="190" x2="505" y2="206"/>
+<g class="c-red">
+  <rect class="nb" x="370" y="208" width="270" height="54" rx="8"/>
+  <text class="nt" x="505" y="226" text-anchor="middle" dominant-baseline="central">every new module edits factory.go</text>
+  <text class="ns" x="505" y="245" text-anchor="middle" dominant-baseline="central">the framework is rewritten again and again</text>
+</g>
+<line class="arr" x1="505" y1="262" x2="505" y2="278"/>
+<g class="c-red">
+  <rect class="nb" x="370" y="280" width="270" height="54" rx="8"/>
+  <text class="nt" x="505" y="298" text-anchor="middle" dominant-baseline="central">regression risk spreads everywhere</text>
+  <text class="ns" x="505" y="317" text-anchor="middle" dominant-baseline="central">one change, retest the whole factory</text>
+</g>
+<text class="foot" x="40" y="360">New probe = new directory + 1 import line; framework untouched</text>
+<text class="foot" x="370" y="360">Inverted dependency: framework depends on all modules</text>
+</svg>

@@ -3,6 +3,18 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.19
+
+### Added
+- `docs/diagrams/` — five self-contained SVG diagrams that make the architecture
+  readable without any rendering toolchain: `layers.svg` (five layers and the
+  downward-only dependency rule), `probe-registration.svg` (inversion of
+  control vs. a factory that imports every probe), `run-lifecycle.svg` (six
+  steps of one run with cleanup ownership), `dataflow.svg` (kernel event to
+  encoder/writer), and `quality-gates.svg` (the CI gates every change passes).
+- `docs/ARCHITECTURE.md` now opens with a diagram index table; `README.md`
+  links the same set.
+
 ## 0.14.18
 
 ### Fixed

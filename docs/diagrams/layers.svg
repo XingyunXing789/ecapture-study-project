@@ -1,0 +1,109 @@
+<svg width="100%" viewBox="0 0 680 480" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>ecapture-study layered architecture</title>
+<desc>Five layers: entry, orchestration, probes, contracts, kernel. Dependencies point downward only; probes self-register through domain and factory.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    :root { --card: #f6f8fa; --border: #d0d7de; --muted-foreground: #57606a; }
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .band { fill: var(--card); stroke: var(--border); stroke-width: 0.5; }
+    .tag { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px; fill: var(--muted-foreground); }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 500; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px; fill: var(--node-text-sub); }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .cap { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; fill: var(--muted-foreground); }
+    .arr { stroke: var(--muted-foreground); stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="480" fill="#ffffff"/>
+<rect class="band" x="40" y="40" width="600" height="52" rx="12"/>
+<text class="tag" x="54" y="71">Entry</text>
+<g class="c-blue">
+  <rect class="nb" x="132" y="48" width="340" height="36" rx="8"/>
+  <text class="nt" x="302" y="66" text-anchor="middle" dominant-baseline="central">main.go → cli/cmd/* (Cobra flags)</text>
+</g>
+<rect class="band" x="40" y="108" width="600" height="68" rx="12"/>
+<text class="tag" x="54" y="147">Orchestration</text>
+<g class="c-blue">
+  <rect class="nb" x="132" y="116" width="228" height="52" rx="8"/>
+  <text class="nt" x="246" y="133" text-anchor="middle" dominant-baseline="central">internal/runtime · Runner</text>
+  <text class="ns" x="246" y="152" text-anchor="middle" dominant-baseline="central">validate → probe → dispatch → close</text>
+</g>
+<line class="arr" x1="360" y1="142" x2="396" y2="142"/>
+<g class="c-teal">
+  <rect class="nb" x="400" y="116" width="228" height="52" rx="8"/>
+  <text class="nt" x="514" y="133" text-anchor="middle" dominant-baseline="central">Output pipeline: events → output</text>
+  <text class="ns" x="514" y="152" text-anchor="middle" dominant-baseline="central">text · json · csv · pcapng</text>
+</g>
+<rect class="band" x="40" y="188" width="600" height="76" rx="12"/>
+<text class="tag" x="54" y="231">Probes</text>
+<g class="c-teal">
+  <rect class="nb" x="132" y="198" width="62" height="56" rx="8"/>
+  <text class="nt" x="163" y="219" text-anchor="middle" dominant-baseline="central">bash</text>
+  <text class="ns" x="163" y="240" text-anchor="middle" dominant-baseline="central">eBPF</text>
+</g>
+<g class="c-teal">
+  <rect class="nb" x="204" y="198" width="62" height="56" rx="8"/>
+  <text class="nt" x="235" y="219" text-anchor="middle" dominant-baseline="central">zsh</text>
+  <text class="ns" x="235" y="240" text-anchor="middle" dominant-baseline="central">eBPF</text>
+</g>
+<g class="c-teal">
+  <rect class="nb" x="276" y="198" width="62" height="56" rx="8"/>
+  <text class="nt" x="307" y="219" text-anchor="middle" dominant-baseline="central">tls</text>
+  <text class="ns" x="307" y="240" text-anchor="middle" dominant-baseline="central">eBPF</text>
+</g>
+<g class="c-teal">
+  <rect class="nb" x="348" y="198" width="62" height="56" rx="8"/>
+  <text class="nt" x="379" y="219" text-anchor="middle" dominant-baseline="central">redis</text>
+  <text class="ns" x="379" y="240" text-anchor="middle" dominant-baseline="central">eBPF</text>
+</g>
+<g class="c-teal">
+  <rect class="nb" x="420" y="198" width="62" height="56" rx="8"/>
+  <text class="nt" x="451" y="219" text-anchor="middle" dominant-baseline="central">mysql</text>
+  <text class="ns" x="451" y="240" text-anchor="middle" dominant-baseline="central">eBPF</text>
+</g>
+<g class="c-teal">
+  <rect class="nb" x="492" y="198" width="62" height="56" rx="8"/>
+  <text class="nt" x="523" y="219" text-anchor="middle" dominant-baseline="central">gotls</text>
+  <text class="ns" x="523" y="240" text-anchor="middle" dominant-baseline="central">mock only</text>
+</g>
+<g class="c-teal">
+  <rect class="nb" x="564" y="198" width="62" height="56" rx="8"/>
+  <text class="nt" x="595" y="219" text-anchor="middle" dominant-baseline="central">hello</text>
+  <text class="ns" x="595" y="240" text-anchor="middle" dominant-baseline="central">eBPF</text>
+</g>
+<rect class="band" x="40" y="276" width="600" height="64" rx="12"/>
+<text class="tag" x="54" y="313">Contracts</text>
+<g class="c-blue">
+  <rect class="nb" x="132" y="284" width="252" height="48" rx="8"/>
+  <text class="nt" x="258" y="300" text-anchor="middle" dominant-baseline="central">internal/domain</text>
+  <text class="ns" x="258" y="318" text-anchor="middle" dominant-baseline="central">Probe · Event · StreamChunk</text>
+</g>
+<g class="c-blue">
+  <rect class="nb" x="448" y="284" width="180" height="48" rx="8"/>
+  <text class="nt" x="538" y="300" text-anchor="middle" dominant-baseline="central">internal/factory</text>
+  <text class="ns" x="538" y="318" text-anchor="middle" dominant-baseline="central">name → constructor</text>
+</g>
+<rect class="band" x="40" y="352" width="600" height="64" rx="12"/>
+<text class="tag" x="54" y="389">Kernel</text>
+<g class="c-blue">
+  <rect class="nb" x="132" y="360" width="320" height="48" rx="8"/>
+  <text class="nt" x="292" y="377" text-anchor="middle" dominant-baseline="central">kern/*.c · eBPF programs + ringbuf</text>
+  <text class="ns" x="292" y="395" text-anchor="middle" dominant-baseline="central">uprobe / tracepoint attach</text>
+</g>
+<line class="arr" x1="452" y1="384" x2="466" y2="384"/>
+<g class="c-blue">
+  <rect class="nb" x="470" y="360" width="158" height="48" rx="8"/>
+  <text class="nt" x="549" y="377" text-anchor="middle" dominant-baseline="central" style="font-size:12px">internal/ebpfutil</text>
+  <text class="ns" x="549" y="395" text-anchor="middle" dominant-baseline="central" style="font-size:11px">pid/comm filter map</text>
+</g>
+<line class="arr" x1="200" y1="92" x2="200" y2="113"/>
+<line class="arr" x1="199" y1="168" x2="199" y2="281"/>
+<line class="arr" x1="343" y1="264" x2="343" y2="281"/>
+<line class="arr" x1="559" y1="264" x2="559" y2="281"/>
+<line class="arr" x1="415" y1="264" x2="415" y2="357"/>
+<text class="cap" x="40" y="430">Downward-only deps · probes never import each other · new probe = zero framework change (archtest in CI)</text>
+</svg>
