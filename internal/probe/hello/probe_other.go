@@ -22,8 +22,13 @@ func NewProbe() (domain.Probe, error) {
 func (p *Probe) Name() string { return p.name }
 
 func (p *Probe) Initialize(ctx context.Context, cfg domain.Configuration) error {
+	// Same contract as the Linux build and the shared facade: a nil
+	// Configuration is an error, never a nil-interface panic.
+	if cfg == nil {
+		return fmt.Errorf("hello probe: configuration must not be nil")
+	}
 	if err := cfg.Validate(); err != nil {
-		return err
+		return fmt.Errorf("hello probe: invalid configuration: %w", err)
 	}
 	return nil
 }

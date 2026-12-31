@@ -1,0 +1,88 @@
+<svg width="100%" viewBox="0 0 680 472" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>A cancel handle with no listener</title>
+<desc>0.14.22 audit: facade.Initialize created a context and cancelled it in Stop, but discarded the derived context, so no goroutine ever selected on it. Start now derives the run context from both Start's ctx and the probe ctx via context.AfterFunc, and re-Initialize stops and closes the previous implementation.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="472" fill="#ffffff"/>
+<text class="head" x="28" y="26">A cancel handle nobody listened to: context ownership in internal/probe/facade</text>
+<text class="note" x="28" y="44">0.14.22 audit — grep every stored field and ask: which goroutine reads this one?</text>
+
+<g class="c-amber">
+  <rect class="nb" x="28" y="56" width="624" height="174" rx="8"/>
+  <text class="nt" x="42" y="76">BEFORE — Initialize created a context, then threw the context away</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="42" y="88" width="184" height="62" rx="6"/>
+  <text class="nt" x="134" y="106" text-anchor="middle">Initialize(ctx)</text>
+  <text class="ns" x="134" y="122" text-anchor="middle">_, p.cancel =</text>
+  <text class="ns" x="134" y="135" text-anchor="middle">context.WithCancelCause(ctx)</text>
+  <text class="ns" x="134" y="146" text-anchor="middle">derived ctx discarded</text>
+</g>
+<line class="arr" x1="228" y1="119" x2="252" y2="119"/>
+<g class="c-red">
+  <rect class="nb" x="256" y="88" width="176" height="62" rx="6"/>
+  <text class="nt" x="344" y="106" text-anchor="middle">Stop() → p.cancel(err)</text>
+  <text class="ns" x="344" y="122" text-anchor="middle">cancels a context that has</text>
+  <text class="ns" x="344" y="136" text-anchor="middle">no listener: a dead handle</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="444" y="88" width="194" height="62" rx="6"/>
+  <text class="nt" x="541" y="106" text-anchor="middle">Start(ctx)</text>
+  <text class="ns" x="541" y="122" text-anchor="middle">impl.Start(ctx, p.ch)</text>
+  <text class="ns" x="541" y="136" text-anchor="middle">sees only the caller's ctx</text>
+</g>
+<text class="note" x="42" y="170">Why did tests still pass? Each Impl.Stop cancelled a private context of its own, hiding the dead handle.</text>
+<text class="note" x="42" y="186">Any Impl that relied on the ctx from Start kept running after Stop; a re-Initialize leaked the old run.</text>
+<text class="note" x="42" y="202">The copy in gotls had its own context.AfterFunc bridge — the copy knew something the shared code forgot.</text>
+<text class="note" x="42" y="218">Finding method: list every field, ask who reads it, then write a test with an Impl that ignores Stop.</text>
+
+<line class="arr" x1="340" y1="232" x2="340" y2="256"/>
+<text class="nt" x="352" y="249">link the probe lifetime and the run lifetime</text>
+
+<g class="c-teal">
+  <rect class="nb" x="28" y="262" width="624" height="148" rx="8"/>
+  <text class="nt" x="42" y="282">AFTER — one ownership chain from Initialize to the generator's select</text>
+</g>
+<g class="c-blue">
+  <rect class="nb" x="42" y="294" width="180" height="58" rx="6"/>
+  <text class="nt" x="132" y="312" text-anchor="middle">Initialize(ctx)</text>
+  <text class="ns" x="132" y="327" text-anchor="middle">p.ctx, p.cancel = WithCancelCause</text>
+  <text class="ns" x="132" y="341" text-anchor="middle">re-Init: Stop + Close old Impl</text>
+</g>
+<line class="arr" x1="224" y1="323" x2="244" y2="323"/>
+<g class="c-blue">
+  <rect class="nb" x="248" y="294" width="186" height="58" rx="6"/>
+  <text class="nt" x="341" y="312" text-anchor="middle">Start(ctx)</text>
+  <text class="ns" x="341" y="327" text-anchor="middle">runCtx = WithCancel(ctx)</text>
+  <text class="ns" x="341" y="341" text-anchor="middle">AfterFunc(p.ctx, cancelRun)</text>
+</g>
+<line class="arr" x1="436" y1="323" x2="456" y2="323"/>
+<g class="c-blue">
+  <rect class="nb" x="460" y="294" width="178" height="58" rx="6"/>
+  <text class="nt" x="549" y="312" text-anchor="middle">impl.Start(runCtx, p.ch)</text>
+  <text class="ns" x="549" y="327" text-anchor="middle">generator selects on runCtx</text>
+  <text class="ns" x="549" y="341" text-anchor="middle">closes Events() on exit</text>
+</g>
+<text class="note" x="42" y="372">Stop → p.cancel → runCtx done → generator exits even if Impl.Stop never touches a context.</text>
+<text class="note" x="42" y="388">Re-Initialize → cancels previous probe ctx, then Stop + Close the previous Impl before replacing it.</text>
+<text class="note" x="42" y="404">Start failure → runCtx cancelled immediately; caller ctx cancellation still propagates the same way.</text>
+<text class="note" x="28" y="432">Guard: TestStopCancelsRunContextPassedToImpl — stub Stop ignores context.</text>
+<text class="note" x="28" y="450">Also TestReInitializeReleasesPreviousImplAndRun; both mutation-checked.</text>
+<text class="note" x="28" y="466">A cancel function is a promise only when a goroutine selects on that context.</text>
+</svg>

@@ -1,0 +1,73 @@
+<svg width="100%" viewBox="0 0 680 446" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>The last hand-written lifecycle joins the facade</title>
+<desc>0.14.21 moved five probe lifecycles onto internal/probe/facade; gotls kept its own 145-line Probe struct. 0.14.22 moves gotls onto the same facade (28-line Spec + 91-line mock implementation) and keeps hello standalone because it is a kernel-only probe without a mock. The gotls copy used to hide the facade's dead cancel handle with its own context bridge.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="446" fill="#ffffff"/>
+<text class="head" x="28" y="26">The last copy retires: gotls moves onto internal/probe/facade</text>
+<text class="note" x="28" y="44">0.14.21 unified five probes; one package still carried its own version of the same state machine.</text>
+
+<g class="c-amber">
+  <rect class="nb" x="28" y="56" width="624" height="118" rx="8"/>
+  <text class="nt" x="42" y="76">0.14.21 — five probes shared a facade; gotls stayed a copy</text>
+</g>
+<g class="c-teal">
+  <rect class="nb" x="42" y="84" width="300" height="60" rx="6"/>
+  <text class="nt" x="56" y="102">internal/probe/facade</text>
+  <text class="ns" x="56" y="118">bash · zsh · tls · mysql · redis</text>
+  <text class="ns" x="56" y="133">one lifecycle, five Spec values</text>
+</g>
+<g class="c-amber">
+  <rect class="nb" x="360" y="84" width="278" height="60" rx="6"/>
+  <text class="nt" x="374" y="102">gotls/probe.go — 145 lines</text>
+  <text class="ns" x="374" y="118">own struct, own mutex, own guards</text>
+  <text class="ns" x="374" y="133">own AfterFunc bridge to the probe ctx</text>
+</g>
+<text class="note" x="42" y="160">The copy was not only duplication: it contained the context bridge the shared facade was missing.</text>
+
+<line class="arr" x1="340" y1="174" x2="340" y2="194"/>
+<text class="nt" x="352" y="188">fix the shared seam, then delete the copy</text>
+
+<g class="c-teal">
+  <rect class="nb" x="28" y="198" width="624" height="148" rx="8"/>
+  <text class="nt" x="42" y="218">0.14.22 — six probes on one lifecycle; hello stays intentionally separate</text>
+</g>
+<g class="c-blue">
+  <rect class="nb" x="42" y="228" width="300" height="58" rx="6"/>
+  <text class="nt" x="56" y="246">internal/probe/facade — 189 lines</text>
+  <text class="ns" x="56" y="262">6 Specs: bash · zsh · tls · mysql · redis · gotls</text>
+  <text class="ns" x="56" y="276">probe ctx is now wired into every Impl.Start</text>
+</g>
+<g class="c-blue">
+  <rect class="nb" x="360" y="228" width="278" height="58" rx="6"/>
+  <text class="nt" x="374" y="246">gotls — 28-line Spec + 91-line mock</text>
+  <text class="ns" x="374" y="262">Event · mockImpl · register.go</text>
+  <text class="ns" x="374" y="276">Phase 5 adds bpfImpl to the same Spec</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="42" y="296" width="596" height="36" rx="6"/>
+  <text class="nt" x="56" y="312">hello — standalone by design</text>
+  <text class="ns" x="56" y="325">kernel tracepoint only; no mock, no dry-run; see share-or-standalone.svg</text>
+</g>
+
+<text class="note" x="28" y="366">Order matters: moving gotls onto the facade before fixing the dead cancel handle would have regressed its Stop.</text>
+<text class="note" x="28" y="382">The migration test is the existing contract suite: lifecycle, reuse, StreamChunk, nil config.</text>
+<text class="note" x="28" y="398">Measured: gotls probe.go 145 → 28 lines (mock split into mock.go); facade 151 → 189 lines carrying one more guarantee.</text>
+<text class="note" x="28" y="414">Six probes, one guard list: fresh channel · single Start · Stop cancels ctx · re-Init releases Impl · nil cfg.</text>
+<text class="note" x="28" y="436">A copy that "works" can still hide a shared defect; retire the copy only after the shared code is at least as correct.</text>
+</svg>

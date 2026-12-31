@@ -51,7 +51,12 @@ Visual diagrams (SVG, rendered on GitHub): [layers](docs/diagrams/layers.svg) ·
 [resource order](docs/diagrams/resource-order.svg) ·
 [facade extraction](docs/diagrams/facade-extraction.svg) ·
 [copy drift](docs/diagrams/copy-drift.svg) ·
-[fitness rule update](docs/diagrams/fitness-rule-update.svg).
+[fitness rule update](docs/diagrams/fitness-rule-update.svg) ·
+[dead cancel handle](docs/diagrams/dead-cancel-handle.svg) ·
+[CSV schema freeze](docs/diagrams/csv-schema-freeze.svg) ·
+[nil at the boundary](docs/diagrams/nil-at-the-boundary.svg) ·
+[last copy retires](docs/diagrams/last-copy-retires.svg) ·
+[share or standalone](docs/diagrams/share-or-standalone.svg).
 
 ## Phases
 
@@ -92,6 +97,8 @@ Beyond the original plan:
 | Fail-loud config validation (negative `--max-events`, multi-document YAML, stale filter regexp) and embeddable `runtime.Runner` without a CLI | ✅ |
 | Output-writer errors and probe Stop/Close errors returned (no silent data loss, non-zero exit on failure) | ✅ |
 | Shared probe facade (`internal/probe/facade`): five copy-pasted lifecycles replaced by one implementation + five specs | ✅ |
+| Facade owns cancellation: `Stop` and re-`Initialize` reach the Impl run context; `gotls` migrated onto the facade (six probes, one lifecycle) | ✅ |
+| CSV encoder fails loudly on fields added after the header or reserved column names; dispatcher and every probe reject nil inputs at the boundary | ✅ |
 
 ## Usage
 

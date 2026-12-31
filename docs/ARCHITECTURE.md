@@ -32,6 +32,11 @@ no rendering toolchain required:
 | [facade-extraction.svg](diagrams/facade-extraction.svg) | Five copied probe lifecycles replaced by one `internal/probe/facade` plus five specs |
 | [copy-drift.svg](diagrams/copy-drift.svg) | The drift matrix that proved the five copies were already diverging |
 | [fitness-rule-update.svg](diagrams/fitness-rule-update.svg) | How `internal/archtest` classifies the shared facade against the dependency rules |
+| [dead-cancel-handle.svg](diagrams/dead-cancel-handle.svg) | The cancel handle that nobody listened to, and the context ownership chain that replaced it |
+| [csv-schema-freeze.svg](diagrams/csv-schema-freeze.svg) | CSV freezes its columns on the first event; unknown fields and reserved names now fail loudly |
+| [nil-at-the-boundary.svg](diagrams/nil-at-the-boundary.svg) | Reject nil at the constructor and `Initialize`, not at the later crash site |
+| [last-copy-retires.svg](diagrams/last-copy-retires.svg) | `gotls` joins the shared facade; `hello` stays standalone on purpose |
+| [share-or-standalone.svg](diagrams/share-or-standalone.svg) | Decision guide: accidental duplication is shared, essential differences stay visible |
 
 ## The problem this architecture solves
 
@@ -56,7 +61,7 @@ The fix is a single rule: **the framework knows contracts, not modules.**
 | `internal/runtime` | the capture lifecycle: wire probe → dispatcher → writers, run until done | `config`, `domain`, `events`, `factory`, `output` |
 | `internal/factory` | probe registry (name → constructor) | `domain` |
 | `internal/probe/*` | one capture module per package: eBPF attach, decode into `domain.Event` | `domain`, `factory` (registration only), `ebpfutil` (eBPF support), `probe/facade` |
-| `internal/probe/facade` | shared probe lifecycle used by bash, zsh, tls, mysql, redis | `domain` only |
+| `internal/probe/facade` | shared probe lifecycle used by bash, zsh, tls, mysql, redis, gotls | `domain` only |
 | `internal/events` | dispatcher: pulls events, applies the regex matcher, fans out to writers | `domain`, `output` |
 | `internal/output` | encoders (text/json/csv/pcapng) and writers (stdout/file) | `domain` |
 | `internal/config` | validated settings, YAML loading, flag > file > default precedence | — |
@@ -182,7 +187,7 @@ The same ownership rule applies to `--max-events`: `events.Limit` forwards
 events from its own goroutine, so `Runner.Run` derives a cancelable context and
 cancels it on every return. A dispatcher error or early stop cannot leave a
 forwarder blocked on an abandoned channel. Probe event generators (including
-the dry-run mocks, including `gotls`'s single generator) obey the mirror image
+the dry-run mocks, including `gotls`'s mock) obey the mirror image
 of that contract: every send selects on the probe's context, and the generator
 closes `Events()` and clears its `IsRunning` state on every exit path. Otherwise
 an abandoned full channel would strand the producer goroutine after the
@@ -191,12 +196,15 @@ single-use: `Start` rejects a second call so `close(Events())` cannot happen
 twice. Across **every** registered probe, `Start` rejects an uninitialized
 instance while `Stop`, `Close` and `IsRunning` must be safe before
 `Initialize` and after a failed `Initialize`; the facade implementations
-(`bash`, `zsh`, `tls`, `mysql`, `redis`) release a previous probe context when
-re-initialized so callers can reuse an instance without leaking contexts.
+(`bash`, `zsh`, `tls`, `mysql`, `redis`, `gotls`) cancel the previous probe
+context and release the previous `Impl` when re-initialized, so callers can
+reuse an instance without leaking contexts or resources.
 `TestRegisteredProbesHonorUninitializedLifecycle` in `internal/runtime`
-enforces this contract against all production probes; since 0.14.21 the
-shared `internal/probe/facade` is the single implementation behind the
-`bash`, `zsh`, `tls`, `mysql` and `redis` facades.
+enforces this contract against all production probes; since 0.14.22 the
+shared `internal/probe/facade` is the single implementation behind six
+facades. `TestRegisteredProbesRejectNilConfig` adds the missing boundary
+rule: every probe returns an error for a nil configuration on every platform
+([nil-at-the-boundary.svg](diagrams/nil-at-the-boundary.svg)).
 
 A probe instance is also reusable across runs: `Initialize` allocates a fresh
 `Events()` channel for every run, because the generator closes the channel it
@@ -259,7 +267,7 @@ Since 0.14.21 that rule covers the output pipeline and teardown as well
 - **A nil `Cfg` is an error, not a panic.** `Runner.Run` returns
   `runtime: Runner.Cfg must not be nil` for a nil runner or nil configuration.
 
-### One lifecycle, five probes
+### One lifecycle, six probes
 
 `bash`, `zsh`, `tls`, `mysql` and `redis` share the same mock/eBPF shape. Each
 package used to carry its own ~117-line copy of the facade (fresh channel per
@@ -278,6 +286,33 @@ importing `config`. `facade.Impl` is the four-method contract between the
 shared lifecycle and a per-probe implementation. The 586 lines of duplicated
 facade became 139 lines of specs plus a 151-line facade, and the runtime
 contract tests now exercise one implementation for all probes.
+
+`gotls` was the last package still carrying its own `Probe` struct (145
+lines). It now declares a 28-line `facade.Spec` plus a 91-line mock
+implementation ([last-copy-retires.svg](diagrams/last-copy-retires.svg)). The
+migration came after fixing the shared facade itself: `Initialize` used to
+store a cancel handle for a context nobody selected on, so `Stop` only worked
+because each `Impl` cancelled its own private context. `Start` now derives the
+run context from both its caller's context and the probe context
+(`context.AfterFunc`), and a re-`Initialize` stops and closes the previous
+`Impl` before replacing it ([dead-cancel-handle.svg](diagrams/dead-cancel-handle.svg)).
+`hello` remains standalone because it is a kernel-only probe with no mock and
+no dry-run path; the decision rule is in
+[share-or-standalone.svg](diagrams/share-or-standalone.svg).
+
+### Encoders and constructors keep their contracts
+
+- **CSV cannot widen its header.** The first event freezes the column set.
+  A later event carrying an unknown field used to have that field silently
+  dropped; a field named `time`, `type` or `source` shadowed the built-in
+  column. `CSVEncoder.Encode` now returns an error naming the field (and
+  suggests `--output json`), while a missing field stays an empty cell
+  ([csv-schema-freeze.svg](diagrams/csv-schema-freeze.svg)).
+- **Dependencies are checked where they enter.** `events.NewDispatcher`
+  rejects a nil encoder or a nil writer instead of panicking on the first
+  event, and the non-Linux `hello` stub now rejects a nil configuration like
+  the Linux probe and the facade
+  ([nil-at-the-boundary.svg](diagrams/nil-at-the-boundary.svg)).
 
 `factory.SupportedProbes` returns names sorted, never in Go map order
 ([registry-order.svg](diagrams/registry-order.svg)), so `list` output and the
@@ -332,10 +367,11 @@ Example: a `postgres` probe. You touch **one new directory and one line**:
    - `event.go`: struct implementing `domain.Event` (+ `StreamChunk` if it
      carries directional plaintext),
    - `probe.go`: if the probe has the same mock/eBPF shape as the existing
-     five, this is just a `~25-line` `NewProbe()` returning `facade.New(facade.Spec{Name, Buffer, NewImpl})`;
+     six, this is just a `~25-line` `NewProbe()` returning `facade.New(facade.Spec{Name, Buffer, NewImpl})`;
      the shared lifecycle (`Initialize`/`Start`/`Stop`/`Close`/`Events`) comes
      from `internal/probe/facade`. A structurally different probe (like
-     `hello` or `gotls`) implements `domain.Probe` directly,
+     `hello`, a kernel-only tracepoint with no mock) implements `domain.Probe`
+     directly and must still reject a nil configuration,
    - `bpf_linux.go` / `bpf_other.go`: load/attach the object, or a stub elsewhere,
    - `mock.go` (optional): same-interface generator for dry-run/tests,
    - `register.go`: `func init() { factory.RegisterProbe("postgres", NewProbe) }`.

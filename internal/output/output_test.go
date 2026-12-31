@@ -123,3 +123,73 @@ func TestFileWriterCloseIsIdempotent(t *testing.T) {
 		t.Fatalf("unexpected file content: %q", string(data))
 	}
 }
+
+// csvFieldsEvent lets a test drive CSVEncoder with arbitrary field maps.
+type csvFieldsEvent struct {
+	fields map[string]any
+}
+
+func (e *csvFieldsEvent) Type() string           { return "csvtest" }
+func (e *csvFieldsEvent) Time() time.Time        { return time.Unix(0, 0).UTC() }
+func (e *csvFieldsEvent) Source() string         { return "src" }
+func (e *csvFieldsEvent) String() string         { return "body" }
+func (e *csvFieldsEvent) Fields() map[string]any { return e.fields }
+
+// The first event freezes the CSV header. A later event carrying a field the
+// header does not know about used to be written with that field silently
+// dropped: the row was shorter in meaning but looked valid. It must fail
+// instead, naming the field and the way out.
+func TestCSVEncoderRejectsFieldAddedAfterHeader(t *testing.T) {
+	enc := &CSVEncoder{}
+	if _, err := enc.Encode(&csvFieldsEvent{fields: map[string]any{"command": "ls"}}); err != nil {
+		t.Fatalf("first encode: %v", err)
+	}
+	_, err := enc.Encode(&csvFieldsEvent{fields: map[string]any{"command": "ls", "extra": "lost"}})
+	if err == nil {
+		t.Fatal("event with a field outside the frozen header should return an error, not silently drop it")
+	}
+	if !strings.Contains(err.Error(), "extra") || !strings.Contains(err.Error(), "json") {
+		t.Fatalf("error should name the unknown field and point at json output, got: %v", err)
+	}
+}
+
+// A missing field is not data loss: the cell is simply empty. Lock that in so
+// the stricter unknown-field check does not reject sparse events by mistake.
+func TestCSVEncoderAllowsMissingField(t *testing.T) {
+	enc := &CSVEncoder{}
+	if _, err := enc.Encode(&csvFieldsEvent{fields: map[string]any{"a": "1", "b": "2"}}); err != nil {
+		t.Fatalf("first encode: %v", err)
+	}
+	out, err := enc.Encode(&csvFieldsEvent{fields: map[string]any{"a": "3"}})
+	if err != nil {
+		t.Fatalf("sparse event should encode: %v", err)
+	}
+	if !strings.HasSuffix(string(out), ",3,\n") {
+		t.Fatalf("missing field should leave an empty cell, got %q", string(out))
+	}
+}
+
+// Fields named after a fixed column used to shadow it: the header listed the
+// name twice and row() always wrote the event's built-in value, losing the
+// probe's field. Reject the collision at encode time.
+func TestCSVEncoderRejectsReservedFieldNames(t *testing.T) {
+	for _, reserved := range []string{"time", "type", "source"} {
+		t.Run(reserved, func(t *testing.T) {
+			enc := &CSVEncoder{}
+			_, err := enc.Encode(&csvFieldsEvent{fields: map[string]any{reserved: "probe-value"}})
+			if err == nil {
+				t.Fatalf("field %q colliding with a reserved column should return an error", reserved)
+			}
+			if !strings.Contains(err.Error(), reserved) {
+				t.Fatalf("error should name the colliding field, got: %v", err)
+			}
+		})
+	}
+}
+
+func TestCSVEncoderRejectsEmptyFieldName(t *testing.T) {
+	enc := &CSVEncoder{}
+	if _, err := enc.Encode(&csvFieldsEvent{fields: map[string]any{"": "x"}}); err == nil {
+		t.Fatal("empty field name should return an error")
+	}
+}

@@ -232,3 +232,28 @@ func TestDispatcherMatcherFiltersAndCounts(t *testing.T) {
 		t.Fatalf("expected 3 processed / 3 dropped, got %d/%d", processed, dropped)
 	}
 }
+
+// A nil encoder or a nil writer in the slice used to be accepted by the
+// constructor and panic later inside dispatch (nil interface call), far from
+// the composition mistake that caused it. Dependencies are validated at the
+// boundary instead.
+func TestNewDispatcherRejectsNilDependencies(t *testing.T) {
+	w := &sinkWriter{}
+	if _, err := NewDispatcher(nil, w); err == nil {
+		t.Error("NewDispatcher(nil encoder) should return an error")
+	}
+	if _, err := NewDispatcher(TextLikeEncoder{}, nil); err == nil {
+		t.Error("NewDispatcher(nil writer) should return an error")
+	}
+	if _, err := NewDispatcher(TextLikeEncoder{}, w, nil); err == nil {
+		t.Error("NewDispatcher(writer, nil) should return an error")
+	}
+	if _, err := NewDispatcher(TextLikeEncoder{}, w); err != nil {
+		t.Errorf("valid dispatcher rejected: %v", err)
+	}
+}
+
+// TextLikeEncoder is a minimal Encoder for constructor tests.
+type TextLikeEncoder struct{}
+
+func (TextLikeEncoder) Encode(domain.Event) ([]byte, error) { return []byte("x\n"), nil }

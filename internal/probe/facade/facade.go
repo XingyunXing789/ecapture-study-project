@@ -57,10 +57,16 @@ type Spec struct {
 // Initialize starts a new run with a fresh Events() channel because the
 // previous generator closed the old one.
 type Probe struct {
-	spec    Spec
-	ch      chan domain.Event
-	impl    Impl
+	spec Spec
+	ch   chan domain.Event
+	impl Impl
+	// ctx is the probe-scoped context created by Initialize; cancel stops it.
+	// Start derives each run's context from Start's ctx and cancels it when
+	// this probe context ends, so Stop and a re-Initialize reach the generator
+	// even if an Impl forgets to wire Stop to its own context.
+	ctx     context.Context
 	cancel  context.CancelCauseFunc
+	stopRun func()
 	started bool
 }
 
@@ -88,14 +94,30 @@ func (p *Probe) Initialize(ctx context.Context, cfg domain.Configuration) error 
 	if err := cfg.Validate(); err != nil {
 		return fmt.Errorf("%s probe: invalid configuration: %w", p.spec.Name, err)
 	}
+	// Re-initializing while a previous run is still alive must release that
+	// run first: its Impl is about to be replaced and would otherwise leak
+	// (and its generator would keep sending into an orphaned channel).
+	if p.impl != nil {
+		if err := p.impl.Stop(context.Background()); err != nil {
+			return fmt.Errorf("%s probe: re-initialize: stop previous run: %w", p.spec.Name, err)
+		}
+		if err := p.impl.Close(); err != nil {
+			return fmt.Errorf("%s probe: re-initialize: close previous run: %w", p.spec.Name, err)
+		}
+		p.impl = nil
+	}
+	if p.cancel != nil {
+		p.cancel(fmt.Errorf("%s probe: re-initialized", p.spec.Name))
+	}
+	if p.stopRun != nil {
+		p.stopRun()
+		p.stopRun = nil
+	}
 	// Each run owns a fresh channel: the generator of the previous run closed
 	// the old one, so reusing it would panic on the next send or close.
 	p.ch = make(chan domain.Event, p.spec.Buffer)
 	p.started = false
-	if p.cancel != nil {
-		p.cancel(fmt.Errorf("%s probe: re-initialized", p.spec.Name))
-	}
-	_, p.cancel = context.WithCancelCause(ctx)
+	p.ctx, p.cancel = context.WithCancelCause(ctx)
 
 	dryRun := false
 	if dr, ok := cfg.(DryRunConfig); ok {
@@ -113,9 +135,21 @@ func (p *Probe) Start(ctx context.Context) error {
 	if p.started {
 		return fmt.Errorf("%s probe: already started", p.spec.Name)
 	}
-	if err := p.impl.Start(ctx, p.ch); err != nil {
+	// The run context follows both Start's ctx (caller cancellation) and the
+	// probe ctx from Initialize (Stop / re-Initialize). Without the second
+	// link, the CancelCauseFunc stored by Initialize had no listener at all:
+	// Stop only worked because each Impl happened to cancel its own context.
+	runCtx, cancelRun := context.WithCancel(ctx)
+	stopWatch := context.AfterFunc(p.ctx, cancelRun)
+	finish := func() {
+		stopWatch()
+		cancelRun()
+	}
+	if err := p.impl.Start(runCtx, p.ch); err != nil {
+		finish()
 		return err
 	}
+	p.stopRun = finish
 	p.started = true
 	return nil
 }
@@ -126,7 +160,11 @@ func (p *Probe) Stop(ctx context.Context) error {
 	if p.cancel == nil {
 		return nil
 	}
-	p.cancel(fmt.Errorf("probe stopped"))
+	p.cancel(fmt.Errorf("%s probe: stopped", p.spec.Name))
+	if p.stopRun != nil {
+		p.stopRun()
+		p.stopRun = nil
+	}
 	if p.impl == nil {
 		return nil
 	}

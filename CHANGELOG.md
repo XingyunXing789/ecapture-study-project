@@ -3,6 +3,51 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.22
+
+### Fixed
+- `CSVEncoder` silently dropped fields that were not in the header frozen by
+  the first event, and a field named `time`, `type` or `source` shadowed the
+  built-in column of that name (duplicate header, probe value lost). `Encode`
+  now returns an error naming the unknown field or collision and points at
+  `--output json`; a missing field is still allowed as an empty cell.
+- `events.NewDispatcher` accepted a nil encoder (and nil writers in the
+  slice) and panicked on the first event; the constructor now returns an
+  error instead.
+- `internal/probe/facade`: the cancel handle stored in `Initialize` was
+  created from a discarded context, so `Stop` never cancelled the run context
+  handed to `Impl.Start` (it only worked because each mock cancelled its own
+  context). `Start` now links the run context to both the caller's context
+  and the probe context via `context.AfterFunc`; `Stop` cancels that chain,
+  and a re-`Initialize` stops and closes the previous `Impl` before replacing
+  it.
+- The non-Linux `hello` stub called `cfg.Validate()` on a nil configuration
+  and panicked, unlike the Linux probe and every other probe; it now returns
+  `hello probe: configuration must not be nil`.
+
+### Changed
+- `gotls` migrated onto the shared `internal/probe/facade`: its 145-line
+  hand-written `Probe` struct became a 28-line `facade.Spec` plus a 91-line
+  `mockImpl` in `mock.go`. Six probes now share one lifecycle; `hello` stays
+  standalone because it is kernel-only with no mock path.
+- `internal/probe/facade/facade.go` grew to 189 lines carrying the context
+  ownership guarantee.
+
+### Tests
+- `TestStopCancelsRunContextPassedToImpl` (stub whose `Stop` ignores context),
+  `TestReInitializeReleasesPreviousImplAndRun`,
+  `TestCSVEncoderRejectsFieldAddedAfterHeader`,
+  `TestCSVEncoderRejectsReservedFieldNames`,
+  `TestCSVEncoderRejectsEmptyFieldName`, `TestCSVEncoderAllowsMissingField`,
+  `TestNewDispatcherRejectsNilDependencies`,
+  `TestRegisteredProbesRejectNilConfig` (all 7 probes),
+  `TestProbeCloseStopsGenerator`.
+- Mutation check: reverted all six guards one at a time; each reverted build
+  failed its matching test.
+- Five new English SVG diagrams in `docs/diagrams/`: dead-cancel-handle,
+  csv-schema-freeze, nil-at-the-boundary, last-copy-retires,
+  share-or-standalone; README and `docs/ARCHITECTURE.md` link them.
+
 ## 0.14.21
 
 ### Fixed

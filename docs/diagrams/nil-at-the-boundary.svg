@@ -1,0 +1,78 @@
+<svg width="100%" viewBox="0 0 680 448" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Reject nil at the boundary, not at the crash site</title>
+<desc>0.14.22: NewDispatcher accepted a nil encoder and panicked on the first event; the non-Linux hello stub called cfg.Validate() on a nil configuration and panicked, although the Linux build and the shared facade returned an error. Both boundaries now validate inputs immediately.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="448" fill="#ffffff"/>
+<text class="head" x="28" y="26">Reject nil at the boundary, not at the crash site</text>
+<text class="note" x="28" y="44">0.14.22 audit — two entry points accepted a nil dependency; the panic happened later, somewhere else.</text>
+
+<g class="c-amber">
+  <rect class="nb" x="28" y="56" width="624" height="160" rx="8"/>
+  <text class="nt" x="42" y="76">BEFORE — construction succeeded, the crash came later and pointed at the wrong line</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="42" y="86" width="290" height="42" rx="6"/>
+  <text class="nt" x="187" y="103" text-anchor="middle">NewDispatcher(nil, writers)</text>
+  <text class="ns" x="187" y="118" text-anchor="middle">returned a Dispatcher, error nil</text>
+</g>
+<line class="arr" x1="187" y1="130" x2="187" y2="142"/>
+<g class="c-red">
+  <rect class="nb" x="42" y="146" width="290" height="54" rx="6"/>
+  <text class="nt" x="187" y="164" text-anchor="middle">first event → encoder.Encode panic</text>
+  <text class="ns" x="187" y="179" text-anchor="middle">stack shows dispatch(), not the composition mistake</text>
+  <text class="ns" x="187" y="192" text-anchor="middle">any resources opened before this point are now abandoned</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="350" y="86" width="288" height="42" rx="6"/>
+  <text class="nt" x="494" y="103" text-anchor="middle">hello.Initialize(ctx, nil) on !Linux</text>
+  <text class="ns" x="494" y="118" text-anchor="middle">stub called cfg.Validate() on a nil interface</text>
+</g>
+<line class="arr" x1="494" y1="130" x2="494" y2="142"/>
+<g class="c-red">
+  <rect class="nb" x="350" y="146" width="288" height="54" rx="6"/>
+  <text class="nt" x="494" y="164" text-anchor="middle">nil-interface panic</text>
+  <text class="ns" x="494" y="179" text-anchor="middle">Linux probe and facade already returned an error</text>
+  <text class="ns" x="494" y="192" text-anchor="middle">same contract, different answer per build tag</text>
+</g>
+
+<line class="arr" x1="340" y1="218" x2="340" y2="240"/>
+<text class="nt" x="352" y="233">validate once, where the dependency enters</text>
+
+<g class="c-teal">
+  <rect class="nb" x="28" y="248" width="624" height="124" rx="8"/>
+  <text class="nt" x="42" y="268">AFTER — every boundary rejects nil before any work starts</text>
+</g>
+<g class="c-blue">
+  <rect class="nb" x="42" y="280" width="290" height="46" rx="6"/>
+  <text class="nt" x="187" y="298" text-anchor="middle">NewDispatcher(enc, writers...)</text>
+  <text class="ns" x="187" y="314" text-anchor="middle">nil encoder · no writers · nil writer → error</text>
+</g>
+<g class="c-blue">
+  <rect class="nb" x="350" y="280" width="288" height="46" rx="6"/>
+  <text class="nt" x="494" y="298" text-anchor="middle">Probe.Initialize(ctx, cfg)</text>
+  <text class="ns" x="494" y="314" text-anchor="middle">nil cfg → error on every platform and probe</text>
+</g>
+<text class="note" x="42" y="344">Inside the boundary the code can now trust non-nil inputs: the event loop has no nil check,</text>
+<text class="note" x="42" y="360">and cfg.Validate() is never called on a nil interface. One check per entry beats a panic at random depth.</text>
+
+<text class="note" x="28" y="398">Architecture idea: a boundary either validates its inputs or it is not a boundary — it is just a later stack frame.</text>
+<text class="note" x="28" y="416">Guards: TestNewDispatcherRejectsNilDependencies · TestRegisteredProbesRejectNilConfig across all 7 probes.</text>
+<text class="note" x="28" y="438">Mutation check: removing either guard brings the panic back and fails the matching test.</text>
+</svg>

@@ -54,15 +54,35 @@ func (JSONEncoder) Encode(event domain.Event) ([]byte, error) {
 	return appendJSONLine(obj)
 }
 
+// csvReservedColumns are the fixed leading columns every CSV row carries.
+// An event field with the same name would shadow one of them in row(), so
+// such names are rejected instead of being silently overwritten.
+var csvReservedColumns = map[string]bool{"time": true, "type": true, "source": true}
+
 // CSVEncoder renders events as RFC 4180 CSV. The header is written on the
 // first event using the sorted field names of that event, then reused so
 // every row stays aligned.
+//
+// CSV cannot widen its header mid-stream, so the first event freezes the
+// column set. An event carrying a field outside that set used to be written
+// with the extra field silently dropped; Encode now fails loudly instead, and
+// points at --output json for heterogeneous events.
 type CSVEncoder struct {
 	columns []string
+	known   map[string]bool
 }
 
 func (c *CSVEncoder) Encode(event domain.Event) ([]byte, error) {
 	fields := event.Fields()
+	for name := range fields {
+		if name == "" {
+			return nil, fmt.Errorf("csv: event has an empty field name")
+		}
+		if csvReservedColumns[name] {
+			return nil, fmt.Errorf("csv: event field %q collides with reserved CSV column %q", name, name)
+		}
+	}
+
 	if c.columns == nil {
 		names := make([]string, 0, len(fields)+3)
 		names = append(names, "time", "type", "source")
@@ -72,6 +92,10 @@ func (c *CSVEncoder) Encode(event domain.Event) ([]byte, error) {
 		// Keep deterministic ordering: fixed prefix, then sorted field names.
 		sort.Strings(names[3:])
 		c.columns = names
+		c.known = make(map[string]bool, len(fields))
+		for k := range fields {
+			c.known[k] = true
+		}
 
 		var buf bytes.Buffer
 		w := csv.NewWriter(&buf)
@@ -94,14 +118,28 @@ func (c *CSVEncoder) Encode(event domain.Event) ([]byte, error) {
 		return buf.Bytes(), nil
 	}
 
+	// Columns were frozen by the first event: a new field would have nowhere
+	// to go, so report it instead of dropping captured data.
+	var unknown []string
+	for k := range fields {
+		if !c.known[k] {
+			unknown = append(unknown, k)
+		}
+	}
+	if len(unknown) > 0 {
+		sort.Strings(unknown)
+		return nil, fmt.Errorf("csv: event has fields %v not present in the header %v frozen by the first event (use --output json for events with varying fields)",
+			unknown, c.columns)
+	}
+
 	var buf bytes.Buffer
 	w := csv.NewWriter(&buf)
 	if err := w.Write(c.row(event)); err != nil {
 		return nil, fmt.Errorf("write csv row: %w", err)
 	}
 	w.Flush()
-	if err := w.Error(); err != nil {
-		return nil, err
+	if w.Error() != nil {
+		return nil, w.Error()
 	}
 	return buf.Bytes(), nil
 }

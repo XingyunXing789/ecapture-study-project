@@ -1,0 +1,73 @@
+<svg width="100%" viewBox="0 0 680 462" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Should a new probe use the shared facade?</title>
+<desc>A decision guide for new capture modules: probes with a mock and eBPF pair sharing the same lifecycle declare a facade.Spec; kernel-only probes like hello implement domain.Probe directly and own their lifecycle and tests. Share accidental duplication, keep essential differences visible.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="462" fill="#ffffff"/>
+<text class="head" x="28" y="26">Should a new probe use the shared facade?</text>
+<text class="note" x="28" y="44">Architecture guide — share accidental duplication, keep essential differences visible.</text>
+
+<g class="c-blue">
+  <rect class="nb" x="230" y="56" width="220" height="42" rx="8"/>
+  <text class="nt" x="340" y="73" text-anchor="middle">A new capture module</text>
+  <text class="ns" x="340" y="88" text-anchor="middle">does it pair a mock with an eBPF Impl?</text>
+</g>
+<line class="arr" x1="290" y1="98" x2="182" y2="126"/>
+<line class="arr" x1="390" y1="98" x2="498" y2="126"/>
+
+<g class="c-teal">
+  <rect class="nb" x="28" y="130" width="300" height="48" rx="6"/>
+  <text class="nt" x="42" y="148">YES — same lifecycle, two Impls</text>
+  <text class="ns" x="42" y="164">declare Spec{Name, Buffer, NewImpl(dryRun)}</text>
+</g>
+<g class="c-amber">
+  <rect class="nb" x="352" y="130" width="300" height="48" rx="6"/>
+  <text class="nt" x="366" y="148">NO — kernel-only or one-of-a-kind</text>
+  <text class="ns" x="366" y="164">implement domain.Probe directly (hello)</text>
+</g>
+
+<g class="c-teal">
+  <rect class="nb" x="28" y="190" width="300" height="92" rx="6"/>
+  <text class="nt" x="42" y="208">What the facade gives you</text>
+  <text class="ns" x="42" y="225">fresh channel per run · single Start guard</text>
+  <text class="ns" x="42" y="240">Stop and re-Init cancel the run context</text>
+  <text class="ns" x="42" y="255">nil config and invalid config rejected</text>
+  <text class="ns" x="42" y="270">one place to fix the next lifecycle bug</text>
+</g>
+<g class="c-amber">
+  <rect class="nb" x="352" y="190" width="300" height="92" rx="6"/>
+  <text class="nt" x="366" y="208">What you take on yourself</text>
+  <text class="ns" x="366" y="225">the whole lifecycle plus its tests</text>
+  <text class="ns" x="366" y="240">nil cfg error · safe before Initialize</text>
+  <text class="ns" x="366" y="255">reader goroutine shutdown before Close</text>
+  <text class="ns" x="366" y="270">no share of future lifecycle fixes</text>
+</g>
+
+<g class="c-gray">
+  <rect class="nb" x="28" y="296" width="624" height="96" rx="8"/>
+  <text class="nt" x="42" y="316">Where the line sits — essential versus accidental</text>
+  <text class="ns" x="42" y="334">Accidental: five copies of one state machine that drifted in buffer size and mutex use. Share it, then delete the copies.</text>
+  <text class="ns" x="42" y="350">Essential: hello attaches a tracepoint, needs Linux and root, and has no meaningful mock. A fake lifecycle would hide that.</text>
+  <text class="ns" x="42" y="366">The facade is not a rule that every probe must look alike; it is a home for repetition nobody decided to write.</text>
+  <text class="ns" x="42" y="382">A copy is allowed only when its difference is real — and then it must still pass the same contract tests.</text>
+</g>
+
+<text class="note" x="28" y="416">Smell test: if a new package would only rename a Spec field or two, it is a Spec, not a module.</text>
+<text class="note" x="28" y="434">If it needs its own Stop ordering (wait for reader, detach, close), keep it standalone and test that ordering.</text>
+<text class="note" x="28" y="454">Related: facade-extraction.svg · copy-drift.svg · last-copy-retires.svg · fitness-rule-update.svg</text>
+</svg>

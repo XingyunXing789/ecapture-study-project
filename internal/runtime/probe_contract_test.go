@@ -229,3 +229,31 @@ func TestGoTLSEventsHonorStreamChunkContract(t *testing.T) {
 		}
 	}
 }
+
+// Initialize must reject a nil configuration with an error for every probe,
+// on every platform. The Linux hello probe and the shared facade already did;
+// the non-Linux hello stub called cfg.Validate() on a nil interface and
+// panicked, so a caller bug crashed the host process instead of returning an
+// error like every other probe.
+func TestRegisteredProbesRejectNilConfig(t *testing.T) {
+	types := []factory.ProbeType{
+		factory.ProbeTypeBash,
+		factory.ProbeTypeGoTLS,
+		factory.ProbeTypeHello,
+		factory.ProbeTypeMySQL,
+		factory.ProbeTypeRedis,
+		factory.ProbeTypeTLS,
+		factory.ProbeTypeZsh,
+	}
+	for _, pt := range types {
+		t.Run(string(pt), func(t *testing.T) {
+			p, err := factory.CreateProbe(pt)
+			if err != nil {
+				t.Fatalf("CreateProbe(%q): %v", pt, err)
+			}
+			if err := p.Initialize(context.Background(), nil); err == nil {
+				t.Error("Initialize(nil config) should return an error, not panic or succeed")
+			}
+		})
+	}
+}

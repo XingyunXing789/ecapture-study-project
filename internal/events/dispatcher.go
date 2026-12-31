@@ -32,9 +32,20 @@ type Dispatcher struct {
 	bySource map[string]uint64
 }
 
+// NewDispatcher validates its dependencies at construction time. Without the
+// checks a nil encoder (or a nil writer in the slice) was accepted here and
+// panicked later inside the event loop, where the caller only sees a crash.
 func NewDispatcher(enc output.Encoder, writers ...output.Writer) (*Dispatcher, error) {
+	if enc == nil {
+		return nil, fmt.Errorf("dispatcher needs an encoder")
+	}
 	if len(writers) == 0 {
 		return nil, fmt.Errorf("dispatcher needs at least one writer")
+	}
+	for i, w := range writers {
+		if w == nil {
+			return nil, fmt.Errorf("dispatcher writer %d must not be nil", i)
+		}
 	}
 	return &Dispatcher{encoder: enc, writers: writers}, nil
 }
