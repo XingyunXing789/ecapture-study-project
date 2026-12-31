@@ -84,12 +84,18 @@ since the epoch, split into high and low words — not the seconds/microseconds
 pair used by classic pcap. Confusing the two layouts makes Wireshark show
 packets near 1970; `internal/output/pcapng_test.go` asserts the exact split.
 
-The same encoder synthesizes an IPv4/TCP frame per event with `DLT_RAW` link
+The same encoder synthesizes IPv4/TCP frame(s) per event with `DLT_RAW` link
 type. Both the IPv4 header checksum and the TCP checksum (over the IPv4
 pseudo-header plus the TCP segment) must be valid RFC 1071 checksums: a zero
 TCP checksum makes Wireshark reject the frame, so follow-stream cannot
 reassemble the captured plaintext. `TestPcapngTCPChecksumIsValid` verifies the
-checksum property for both directions.
+checksum property for both directions. Because IPv4 total length is a 16-bit
+field, encoding caps each frame at 65495 payload bytes (65535 minus the 20-byte
+IPv4 and 20-byte TCP headers) and splits larger plaintext events into multiple
+enhanced packet blocks with contiguous per-direction TCP sequence numbers;
+otherwise `uint16(total)` wraps and the packet is malformed.
+`TestPcapngSplitsOversizedPayloadIntoValidFrames` checks the frame sizes,
+checksums, sequence continuity, and reassembled payload across chunks.
 
 Probe decoders treat captured bytes as untrusted input: a truncated or
 corrupted read can carry arbitrary length prefixes (for example a huge RESP

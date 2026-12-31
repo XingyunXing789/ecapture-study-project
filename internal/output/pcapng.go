@@ -16,6 +16,10 @@ const (
 	blockTypeSHB = 0x0A0D0D0A
 	blockTypeIDB = 0x00000001
 	blockTypeEPB = 0x00000006
+	// An IPv4 datagram's total length is a 16-bit field; with a fixed
+	// 20-byte IPv4 header and 20-byte TCP header, at most 65495 payload
+	// bytes fit in one frame.
+	maxIPv4Payload = 65535 - 40
 )
 
 // PcapngEncoder writes a section header and interface description once, then
@@ -43,10 +47,26 @@ func (e *PcapngEncoder) Encode(event domain.Event) ([]byte, error) {
 	} else {
 		seq = &e.seqIn
 	}
-	frame := ipv4TCPFrame(payload, outbound, *seq)
-	*seq += uint32(len(payload))
+	// A single IPv4 datagram can carry at most maxIPv4Payload bytes. Split
+	// larger plaintext events into consecutive frames with contiguous TCP
+	// sequence numbers so Wireshark can still reassemble the full stream.
+	// The loop runs at least once so an empty payload emits one empty frame.
+	ts := event.Time()
+	for offset := 0; ; {
+		chunk := payload[offset:]
+		if len(chunk) > maxIPv4Payload {
+			chunk = chunk[:maxIPv4Payload]
+		}
+		frame := ipv4TCPFrame(chunk, outbound, *seq)
+		*seq += uint32(len(chunk))
+		out = append(out, enhancedPacketBlock(ts, frame)...)
+		offset += len(chunk)
+		if offset >= len(payload) {
+			break
+		}
+	}
 
-	return append(out, enhancedPacketBlock(event.Time(), frame)...), nil
+	return out, nil
 }
 
 // eventPayload uses the typed stream contract when the event provides one,
@@ -120,6 +140,8 @@ func enhancedPacketBlock(ts time.Time, pkt []byte) []byte {
 
 // ipv4TCPFrame builds a minimal 127.0.0.1 <-> 127.0.0.1 TCP frame carrying
 // the payload. Ports follow the direction (outbound: client -> 443).
+// The caller must split larger payloads to at most maxIPv4Payload bytes so
+// the IPv4 total length and TCP pseudo-header length fit in 16-bit fields.
 func ipv4TCPFrame(payload []byte, outbound bool, seq uint32) []byte {
 	const hdrLen = 20 + 20
 	total := hdrLen + len(payload)

@@ -3,6 +3,28 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.18
+
+### Fixed
+- `output.PcapngEncoder` wrote one IPv4/TCP frame per event regardless of
+  payload size. Plaintext events larger than 65495 bytes overflowed the 16-bit
+  IPv4 total length field (for example a 131152-byte packet claimed length 80),
+  producing malformed frames that Wireshark cannot parse or reassemble, and
+  also overflowed the TCP pseudo-header length. `Encode` now splits oversized
+  payloads into consecutive frames capped at 65495 bytes each, with contiguous
+  per-direction TCP sequence numbers so follow-stream still reassembles the
+  complete plaintext.
+
+### Verified
+- Added `TestPcapngSplitsOversizedPayloadIntoValidFrames` in
+  `internal/output/pcapng_test.go`: checks EPB framing, IPv4 total length,
+  IPv4 and TCP checksums, contiguous sequence numbers, reassembled payload,
+  and sequence continuation on the next event. It failed before the fix with
+  `IPv4 total length = 80, packet size = 131152` and passes after it.
+- Updated `docs/ARCHITECTURE.md` with the per-frame payload cap and sequence
+  continuity contract.
+- Windows and `GOOS=linux`: build, vet, all tests, golangci-lint (0 issues).
+
 ## 0.14.17
 
 ### Fixed

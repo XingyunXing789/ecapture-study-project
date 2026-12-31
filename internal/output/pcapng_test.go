@@ -202,3 +202,86 @@ func TestPcapngTCPChecksumIsValid(t *testing.T) {
 		})
 	}
 }
+
+// An IPv4 datagram has a 16-bit total length field, so a single synthesized
+// frame cannot carry more than 65535 - 40 bytes of payload. Large plaintext
+// events must be split into multiple valid IPv4/TCP frames with contiguous
+// sequence numbers, otherwise uint16(total) wraps and Wireshark drops the
+// frame (or misparses its header and TCP checksum).
+func TestPcapngSplitsOversizedPayloadIntoValidFrames(t *testing.T) {
+	payload := strings.Repeat("ABCD", 2*maxIPv4Payload/4+31) // > 2 * maxIPv4Payload
+	enc := &PcapngEncoder{}
+	out, err := enc.Encode(&tlsStub{dir: "out", payload: payload, at: time.Unix(0, 0)})
+	if err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+
+	wantChunks := (len(payload) + maxIPv4Payload - 1) / maxIPv4Payload
+	if wantChunks < 3 {
+		t.Fatalf("test payload too small to exercise splitting: %d", len(payload))
+	}
+
+	offset := 48 // SHB (28) + IDB (20)
+	var reassembled strings.Builder
+	var seq uint32
+	for i := 0; i < wantChunks; i++ {
+		if binary.LittleEndian.Uint32(out[offset:offset+4]) != blockTypeEPB {
+			t.Fatalf("chunk #%d: expected EPB at offset %d, got %#x", i, offset,
+				binary.LittleEndian.Uint32(out[offset:offset+4]))
+		}
+		total := int(binary.LittleEndian.Uint32(out[offset+4 : offset+8]))
+		if total < 32 || offset+total > len(out) {
+			t.Fatalf("chunk #%d: invalid EPB length %d", i, total)
+		}
+		if got := binary.LittleEndian.Uint32(out[offset+total-4 : offset+total]); got != uint32(total) {
+			t.Fatalf("chunk #%d: trailing block length = %d, want %d", i, got, total)
+		}
+		caplen := int(binary.LittleEndian.Uint32(out[offset+20 : offset+24]))
+		pkt := out[offset+28 : offset+28+caplen]
+		ipLen := int(binary.BigEndian.Uint16(pkt[2:4]))
+		if ipLen != len(pkt) || ipLen > 65535 {
+			t.Fatalf("chunk #%d: IPv4 total length = %d, packet size = %d (must match and fit uint16)",
+				i, ipLen, len(pkt))
+		}
+		if got := verifyChecksum(pkt[0:20]); got != 0xffff {
+			t.Fatalf("chunk #%d: IPv4 header checksum = %#x, want 0xffff", i, got)
+		}
+		if got := binary.BigEndian.Uint32(pkt[20+4 : 20+8]); got != seq {
+			t.Fatalf("chunk #%d: TCP seq = %d, want %d", i, got, seq)
+		}
+
+		segments := make([]byte, 12+len(pkt[20:]))
+		copy(segments[0:8], pkt[12:20])
+		segments[9] = 6
+		binary.BigEndian.PutUint16(segments[10:12], uint16(len(pkt[20:])))
+		copy(segments[12:], pkt[20:])
+		if got := verifyChecksum(segments); got != 0xffff {
+			t.Fatalf("chunk #%d: TCP pseudo-header checksum = %#x, want 0xffff", i, got)
+		}
+
+		chunk := pkt[40:]
+		if len(chunk) > maxIPv4Payload {
+			t.Fatalf("chunk #%d: payload %d bytes exceeds per-frame cap %d", i, len(chunk), maxIPv4Payload)
+		}
+		reassembled.Write(chunk)
+		seq += uint32(len(chunk))
+		offset += total
+	}
+	if offset != len(out) {
+		t.Fatalf("trailing bytes after %d frames: %d extra bytes", wantChunks, len(out)-offset)
+	}
+	if reassembled.String() != payload {
+		t.Fatalf("reassembled payload length = %d, want %d", reassembled.Len(), len(payload))
+	}
+
+	// The next event on the same encoder must continue the outbound sequence,
+	// not restart from zero.
+	next, err := enc.Encode(&tlsStub{dir: "out", payload: "tail", at: time.Unix(0, 0)})
+	if err != nil {
+		t.Fatalf("encode next event: %v", err)
+	}
+	epb := next[0:]
+	if got := binary.BigEndian.Uint32(epb[28+20+4 : 28+20+8]); got != seq {
+		t.Fatalf("next event TCP seq = %d, want %d (continuation)", got, seq)
+	}
+}
