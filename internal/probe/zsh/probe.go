@@ -33,13 +33,16 @@ type impl interface {
 }
 
 // Probe is the facade registered in the factory.
+// A probe instance is reusable: every Initialize starts a new run with a
+// fresh Events() channel because the previous generator closed the old one.
 type Probe struct {
-	name   string
-	cfg    domain.Configuration
-	ch     chan domain.Event
-	impl   impl
-	ctx    context.Context
-	cancel context.CancelCauseFunc
+	name    string
+	cfg     domain.Configuration
+	ch      chan domain.Event
+	impl    impl
+	ctx     context.Context
+	cancel  context.CancelCauseFunc
+	started bool
 }
 
 func NewProbe() (domain.Probe, error) {
@@ -55,6 +58,10 @@ func (p *Probe) Initialize(ctx context.Context, cfg domain.Configuration) error 
 	if err := cfg.Validate(); err != nil {
 		return fmt.Errorf("zsh probe: invalid configuration: %w", err)
 	}
+	// Each run owns a fresh channel: the generator of the previous run closed
+	// the old one, so reusing it would panic on the next send or close.
+	p.ch = make(chan domain.Event, 128)
+	p.started = false
 	if p.cancel != nil {
 		p.cancel(fmt.Errorf("zsh probe: re-initialized"))
 	}
@@ -74,7 +81,14 @@ func (p *Probe) Start(ctx context.Context) error {
 	if p.impl == nil {
 		return fmt.Errorf("zsh probe: not initialized")
 	}
-	return p.impl.Start(ctx, p.ch)
+	if p.started {
+		return fmt.Errorf("zsh probe: already started")
+	}
+	if err := p.impl.Start(ctx, p.ch); err != nil {
+		return err
+	}
+	p.started = true
+	return nil
 }
 
 func (p *Probe) Events() <-chan domain.Event { return p.ch }

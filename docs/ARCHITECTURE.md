@@ -165,6 +165,16 @@ re-initialized so callers can reuse an instance without leaking contexts.
 `TestRegisteredProbesHonorUninitializedLifecycle` in `internal/runtime`
 enforces this contract against all production probes.
 
+A probe instance is also reusable across runs: `Initialize` allocates a fresh
+`Events()` channel for every run, because the generator closes the channel it
+was given when the run ends — reusing that closed channel would panic on the
+next send or close. The generator captures its channel at `Start`, so a later
+`Initialize` can only swap the field for the next run, never redirect an
+exiting generator. Each initialized run accepts exactly one `Start`; a second
+call returns an error instead of spawning another generator that would close
+the same channel twice. `TestRegisteredProbesCanBeReusedAcrossRuns` enforces
+both properties for every dry-run capable probe.
+
 ## The rules are executable
 
 Everything above is enforced by `internal/archtest/architecture_test.go`,

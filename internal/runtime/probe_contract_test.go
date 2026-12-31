@@ -88,6 +88,77 @@ func TestRegisteredProbesHonorUninitializedLifecycle(t *testing.T) {
 	}
 }
 
+// TestRegisteredProbesCanBeReusedAcrossRuns verifies that a probe instance can
+// run more than once. Each generator closes Events() when its run ends, so
+// Initialize must hand every run a fresh channel; reusing the closed channel
+// would panic on the second run (send on closed channel / close of closed
+// channel). It also checks that each run accepts exactly one Start, matching
+// the gotls facade (a second Start would spawn a second generator that closes
+// the same channel again). hello is excluded because it has no mock generator
+// and its real eBPF capture needs Linux and root.
+func TestRegisteredProbesCanBeReusedAcrossRuns(t *testing.T) {
+	types := []factory.ProbeType{
+		factory.ProbeTypeBash,
+		factory.ProbeTypeGoTLS,
+		factory.ProbeTypeMySQL,
+		factory.ProbeTypeRedis,
+		factory.ProbeTypeTLS,
+		factory.ProbeTypeZsh,
+	}
+	for _, pt := range types {
+		t.Run(string(pt), func(t *testing.T) {
+			p, err := factory.CreateProbe(pt)
+			if err != nil {
+				t.Fatalf("CreateProbe(%q): %v", pt, err)
+			}
+			cfg := &config.CommonConfig{OutputFormat: "text", DryRun: true}
+			for run := 1; run <= 2; run++ {
+				if err := p.Initialize(context.Background(), cfg); err != nil {
+					t.Fatalf("run #%d Initialize: %v", run, err)
+				}
+				if err := p.Start(context.Background()); err != nil {
+					t.Fatalf("run #%d Start: %v", run, err)
+				}
+				if err := p.Start(context.Background()); err == nil {
+					t.Errorf("run #%d: second Start should fail instead of spawning another generator", run)
+				}
+
+				ch := p.Events()
+				select {
+				case ev, ok := <-ch:
+					if !ok {
+						t.Fatalf("run #%d: Events() closed before delivering any event", run)
+					}
+					if ev == nil {
+						t.Fatalf("run #%d: received nil event", run)
+					}
+				case <-time.After(3 * time.Second):
+					t.Fatalf("run #%d: timed out waiting for an event", run)
+				}
+
+				if err := p.Stop(context.Background()); err != nil {
+					t.Fatalf("run #%d Stop: %v", run, err)
+				}
+				deadline := time.After(3 * time.Second)
+				for {
+					select {
+					case _, ok := <-ch:
+						if !ok {
+							goto nextRun
+						}
+					case <-deadline:
+						t.Fatalf("run #%d: Events() did not close after Stop", run)
+					}
+				}
+			nextRun:
+			}
+			if err := p.Close(); err != nil {
+				t.Fatalf("Close: %v", err)
+			}
+		})
+	}
+}
+
 // TestGoTLSEventsHonorStreamChunkContract checks that every event emitted by
 // the GoTLS probe satisfies domain.StreamChunk and that pcapng frames carry
 // the raw captured plaintext instead of the human-readable String() form.

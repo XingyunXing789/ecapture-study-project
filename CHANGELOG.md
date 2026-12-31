@@ -3,6 +3,31 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.17
+
+### Fixed
+- Reusing a probe instance for a second run panicked with `send on closed
+  channel` / `close of closed channel`: every probe created its `Events()`
+  channel once in `NewProbe`, and the generator closed it when the first run
+  ended, contradicting the documented instance-reuse contract. `Initialize`
+  now allocates a fresh channel per run for `bash`, `zsh`, `tls`, `mysql`,
+  `redis` and `gotls`; `gotls` also passes the channel into its generator by
+  value so an exiting goroutine can never close the next run's channel.
+- The five facade probes (`bash`, `zsh`, `tls`, `mysql`, `redis`) accepted a
+  second `Start` without re-initialization, spawning a second generator that
+  closed the shared channel again; they now reject it with an error like
+  `gotls` already did.
+
+### Verified
+- Added `TestRegisteredProbesCanBeReusedAcrossRuns` in
+  `internal/runtime/probe_contract_test.go`: two full Initialize/Start/
+  receive/Stop/drain cycles per probe plus a double-Start assertion. It failed
+  before the fix with `panic: send on closed channel` / `close of closed
+  channel` and passes after it.
+- Updated `docs/ARCHITECTURE.md` with the per-run channel and single-Start
+  rules.
+- Windows and `GOOS=linux`: build, vet, all tests, golangci-lint (0 issues).
+
 ## 0.14.16
 
 ### Fixed

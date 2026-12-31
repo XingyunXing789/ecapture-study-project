@@ -50,6 +50,9 @@ func (p *Probe) Initialize(ctx context.Context, cfg domain.Configuration) error 
 	p.runCtx = nil
 	p.cancelRun = nil
 	p.started = false
+	// Each run owns a fresh channel: mockLoop closes Events() when the run
+	// ends, so reusing the old channel would panic on the next run.
+	p.ch = make(chan domain.Event, 128)
 	p.mu.Unlock()
 	return nil
 }
@@ -73,7 +76,9 @@ func (p *Probe) Start(ctx context.Context) error {
 	p.runCtx = runCtx
 	p.cancelRun = finish
 	p.started = true
-	go p.mockLoop(runCtx, finish, p.tick)
+	// Capture the channel for this run so a later Initialize can only swap
+	// p.ch for the next run; this generator still closes its own channel.
+	go p.mockLoop(runCtx, p.ch, finish, p.tick)
 	return nil
 }
 
@@ -104,7 +109,7 @@ func (p *Probe) IsRunning() bool {
 // uprobe on crypto/tls.(*Conn).write would produce. Every send selects on ctx
 // so an abandoned Events() channel cannot strand this goroutine, and the
 // channel is closed on every exit path.
-func (p *Probe) mockLoop(ctx context.Context, cancel context.CancelFunc, tickInterval time.Duration) {
+func (p *Probe) mockLoop(ctx context.Context, ch chan<- domain.Event, cancel context.CancelFunc, tickInterval time.Duration) {
 	sample := []struct{ dst, payload, direction string }{
 		{"example.com:443", "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n", "out"},
 		{"example.com:443", "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok", "in"},
@@ -116,7 +121,7 @@ func (p *Probe) mockLoop(ctx context.Context, cancel context.CancelFunc, tickInt
 	tick := time.NewTicker(tickInterval)
 	defer tick.Stop()
 	defer cancel()
-	defer close(p.ch)
+	defer close(ch)
 	for _, s := range sample {
 		select {
 		case <-ctx.Done():
@@ -131,7 +136,7 @@ func (p *Probe) mockLoop(ctx context.Context, cancel context.CancelFunc, tickInt
 				payload:   s.payload,
 			}
 			select {
-			case p.ch <- ev:
+			case ch <- ev:
 			case <-ctx.Done():
 				return
 			}

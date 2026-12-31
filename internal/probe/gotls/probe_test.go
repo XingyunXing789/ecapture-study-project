@@ -21,12 +21,14 @@ func (testConfig) GetDebug() bool  { return false }
 func TestMockLoopStopsOnCancelWithFullChannel(t *testing.T) {
 	p := &Probe{
 		name: "gotls",
-		ch:   make(chan domain.Event), // unbuffered: the first send blocks
 		tick: time.Millisecond,
 	}
 	if err := p.Initialize(context.Background(), testConfig{}); err != nil {
 		t.Fatalf("Initialize: %v", err)
 	}
+	// Replace the buffer Initialize allocated with an unbuffered channel so
+	// the first send blocks (set before Start, so mockLoop sees it).
+	p.ch = make(chan domain.Event)
 	if err := p.Start(context.Background()); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
