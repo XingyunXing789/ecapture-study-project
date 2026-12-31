@@ -1,0 +1,82 @@
+<svg width="100%" viewBox="0 0 680 480" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>The rollback leak: a failed Start left attached uprobe links behind</title>
+<desc>Start is a ladder of fallible steps. When the last rung (ringbuf.NewReader) failed, the old rollback closed the eBPF collection but not the links attached one rung earlier - three uprobes in the tls probe stayed attached. The new rollback releases everything each rung attached.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="480" fill="#ffffff"/>
+<text class="head" x="28" y="26">Every Start rung must clean up what it attached</text>
+<text class="note" x="28" y="44">Found by walking each failure path of the five probes - tls attaches three links before its reader exists.</text>
+<g class="c-gray">
+  <rect class="nb" x="28" y="56" width="284" height="26" rx="6"/>
+  <text class="nt" x="40" y="74">bpfImpl.Start: the fallible ladder</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="28" y="94" width="284" height="36" rx="6"/>
+  <text class="nt" x="40" y="116">1. parse embedded eBPF object</text>
+</g>
+<line class="arr" x1="170" y1="130" x2="170" y2="138"/>
+<g class="c-gray">
+  <rect class="nb" x="28" y="138" width="284" height="36" rx="6"/>
+  <text class="nt" x="40" y="160">2. apply --pid/--comm filter to spec</text>
+</g>
+<line class="arr" x1="170" y1="174" x2="170" y2="182"/>
+<g class="c-gray">
+  <rect class="nb" x="28" y="182" width="284" height="36" rx="6"/>
+  <text class="nt" x="40" y="204">3. load collection into kernel</text>
+</g>
+<line class="arr" x1="170" y1="218" x2="170" y2="226"/>
+<g class="c-gray">
+  <rect class="nb" x="28" y="226" width="284" height="36" rx="6"/>
+  <text class="nt" x="40" y="248">4. attach uprobe / tracepoint links</text>
+</g>
+<line class="arr" x1="170" y1="262" x2="170" y2="270"/>
+<g class="c-red">
+  <rect class="nb" x="28" y="270" width="284" height="36" rx="6"/>
+  <text class="nt" x="40" y="292">5. ringbuf.NewReader   &lt;- old rollback leaked rung 4</text>
+</g>
+<line class="arr" x1="170" y1="306" x2="170" y2="314"/>
+<g class="c-teal">
+  <rect class="nb" x="28" y="314" width="284" height="36" rx="6"/>
+  <text class="nt" x="40" y="336">6. RunState.Begin + readLoop (no rollback needed)</text>
+</g>
+<text class="note" x="28" y="360">after rung 6 the reader guarantees finish(): no cleanup path left.</text>
+<g class="c-red">
+  <rect class="nb" x="340" y="56" width="312" height="118" rx="6"/>
+  <text class="nt" x="352" y="74">old rollback at rung 5 (bash, zsh, tls)</text>
+</g>
+<text class="cell" x="354" y="92">coll.Close()          collection released</text>
+<text class="cell" x="354" y="108">(links untouched)     uprobes stay attached</text>
+<text class="cell" x="354" y="124">risk: tls = 3 live probes on libssl,</text>
+<text class="cell" x="354" y="140">bash/zsh = 1 on the shell binary</text>
+<g class="c-green">
+  <rect class="nb" x="340" y="188" width="312" height="152" rx="6"/>
+  <text class="nt" x="352" y="206">new rollback at rung 5</text>
+</g>
+<text class="cell" x="354" y="224">closeLinks() / cleanup()   every attached link</text>
+<text class="cell" x="354" y="240">coll.Close()               collection released</text>
+<text class="cell" x="354" y="256">rule: a rung rolls back its own rung,</text>
+<text class="cell" x="354" y="272">not just the ones below it</text>
+<text class="note" x="28" y="404">Why the bug hid: the runner's deferred probe.Close() released the links anyway, so single runs leaked nothing visible.</text>
+<text class="note" x="28" y="420">It mattered for direct Impl users and for facade re-Initialize - and every failed start adds to the leak (CI, retries).</text>
+</svg>

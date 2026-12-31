@@ -1,0 +1,74 @@
+<svg width="100%" viewBox="0 0 680 505" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>The shared kernel stop sequence: cancel, unblock, wait</title>
+<desc>Sequence diagram of facade.RunState.Stop. The caller's Stop returns only after the reader goroutine has exited, closed the Events channel and closed done - which happens last, so every earlier step is observable when Stop returns.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="505" fill="#ffffff"/>
+<text class="head" x="28" y="26">One handshake for all six kernel probes</text>
+<text class="note" x="28" y="44">The unblock hook is the only kernel-specific ingredient; the wait is what turns cancel into a contract.</text>
+<g class="c-gray">
+  <rect class="nb" x="41.0" y="58" width="118" height="30" rx="6"/>
+  <text class="nt" x="49.0" y="78">caller (Runner)</text>
+</g>
+<line x1="100" y1="88" x2="100" y2="430" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3 3"/>
+<g class="c-gray">
+  <rect class="nb" x="211.0" y="58" width="118" height="30" rx="6"/>
+  <text class="nt" x="219.0" y="78">Impl.Stop</text>
+</g>
+<line x1="270" y1="88" x2="270" y2="430" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3 3"/>
+<g class="c-teal">
+  <rect class="nb" x="381.0" y="58" width="118" height="30" rx="6"/>
+  <text class="nt" x="389.0" y="78">RunState.Stop</text>
+</g>
+<line x1="440" y1="88" x2="440" y2="430" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3 3"/>
+<g class="c-gray">
+  <rect class="nb" x="537.0" y="58" width="118" height="30" rx="6"/>
+  <text class="nt" x="545.0" y="78">reader goroutine</text>
+</g>
+<line x1="596" y1="88" x2="596" y2="430" stroke="#d0d7de" stroke-width="1" stroke-dasharray="3 3"/>
+<line class="arr" x1="100" y1="112" x2="270" y2="112"/>
+<text class="cell" x="161.6" y="107">Stop(ctx)</text>
+<line class="arr" x1="270" y1="146" x2="440" y2="146"/>
+<text class="cell" x="295.2" y="141">Stop(unblock: close rd)</text>
+<g class="c-amber"><rect class="nb" x="388" y="169" width="104" height="26" rx="5"/></g>
+<text class="cell" x="394" y="186">cancel()</text>
+<g class="c-amber"><rect class="nb" x="388" y="205" width="104" height="26" rx="5"/></g>
+<text class="cell" x="394" y="222">unblock(): rd.Close()</text>
+<line class="arrd" x1="440" y1="254" x2="596" y2="254"/>
+<text class="cell" x="463.4" y="249">Read wakes: ErrClosed</text>
+<g class="c-green"><rect class="nb" x="544" y="277" width="104" height="26" rx="5"/></g>
+<text class="cell" x="550" y="294">exit loop; Finish(ch)</text>
+<line class="arrd" x1="596" y1="326" x2="440" y2="326"/>
+<text class="cell" x="489.4" y="321">done closed</text>
+<line class="arr" x1="440" y1="362" x2="270" y2="362"/>
+<text class="cell" x="318.6" y="357">&lt;-done returns</text>
+<line class="arr" x1="270" y1="398" x2="100" y2="398"/>
+<text class="cell" x="153.8" y="393">Stop returns</text>
+<g class="c-green">
+  <rect class="nb" x="28" y="418" width="624" height="30" rx="6"/>
+  <text class="nt" x="40" y="438">when Stop returns: reader gone, IsRunning false, Events() closed - the mock probes' contract, kept</text>
+</g>
+<text class="note" x="28" y="464">done closes last on purpose: closing Events() or the flag earlier would let Stop return mid-exit.</text>
+<text class="note" x="28" y="480">A second Stop is a no-op: cancel is idempotent, the hook gets ErrClosed, a closed done returns at once.</text>
+</svg>

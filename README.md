@@ -62,7 +62,19 @@ Visual diagrams (SVG, rendered on GitHub): [layers](docs/diagrams/layers.svg) ·
 [close stops run](docs/diagrams/close-stops-run.svg) ·
 [probe state machine](docs/diagrams/probe-state-machine.svg) ·
 [mock generator seam](docs/diagrams/mock-generator-seam.svg) ·
-[contract matrix](docs/diagrams/contract-matrix.svg) ·\n[registry fail fast](docs/diagrams/registry-fail-fast.svg) ·\n[error surfacing layers](docs/diagrams/error-surfacing-layers.svg) ·\n[hello contract audit](docs/diagrams/hello-contract-audit.svg) ·\n[hello joins facade](docs/diagrams/hello-joins-facade.svg) ·\n[kernel stop handshake](docs/diagrams/kernel-stop-handshake.svg) ·\n[contract matrix complete](docs/diagrams/contract-matrix-complete.svg).
+[contract matrix](docs/diagrams/contract-matrix.svg) ·
+[registry fail fast](docs/diagrams/registry-fail-fast.svg) ·
+[error surfacing layers](docs/diagrams/error-surfacing-layers.svg) ·
+[hello contract audit](docs/diagrams/hello-contract-audit.svg) ·
+[hello joins facade](docs/diagrams/hello-joins-facade.svg) ·
+[kernel stop handshake](docs/diagrams/kernel-stop-handshake.svg) ·
+[contract matrix complete](docs/diagrams/contract-matrix-complete.svg) ·
+[five probe audit](docs/diagrams/five-probe-audit.svg) ·
+[parked reader trap](docs/diagrams/parked-reader-trap.svg) ·
+[runstate promotion](docs/diagrams/runstate-promotion.svg) ·
+[kernel stop sequence](docs/diagrams/kernel-stop-sequence.svg) ·
+[rollback leak](docs/diagrams/rollback-leak.svg) ·
+[one handshake six probes](docs/diagrams/one-handshake-six-probes.svg).
 
 ## Phases
 
@@ -105,6 +117,7 @@ Beyond the original plan:
 | Shared probe facade (`internal/probe/facade`): five copy-pasted lifecycles replaced by one implementation + five specs | ✅ |
 | Facade owns cancellation: `Stop` and re-`Initialize` reach the Impl run context; `gotls` migrated onto the facade (six probes, one lifecycle) | ✅ |
 | CSV encoder fails loudly on fields added after the header or reserved column names; dispatcher and every probe reject nil inputs at the boundary | ✅ |
+| `facade.RunState`: hello's kernel exit handshake promoted to the shared facade; all six kernel probes (bash, zsh, tls, mysql, redis, hello) now have a synchronous `Stop` (unblocks parked `ringbuf.Read`), a closed `Events()` channel and a race-free `IsRunning` | ✅ |
 
 ## Usage
 

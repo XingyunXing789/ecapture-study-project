@@ -49,6 +49,12 @@ no rendering toolchain required:
 | [hello-joins-facade.svg](diagrams/hello-joins-facade.svg) | Two hand-written platform Probe structs retire; the facade owns the lifecycle, the package keeps the kernel plumbing |
 | [kernel-stop-handshake.svg](diagrams/kernel-stop-handshake.svg) | The kernel handshake: cancel, unblock (`rd.Close()`), wait - one extra step than the mock |
 | [contract-matrix-complete.svg](diagrams/contract-matrix-complete.svg) | The contract matrix is complete: seven probes, one lifecycle owner, no exceptions left |
+| [five-probe-audit.svg](diagrams/five-probe-audit.svg) | How the 0.14.25 gap was found: hello's post-fix contract questions re-asked of the five remaining kernel probes - the same three cells red in every one |
+| [parked-reader-trap.svg](diagrams/parked-reader-trap.svg) | Why cancel alone cannot stop a kernel reader: `ringbuf.Read` parks in the kernel, sees no cancellation, and wakes only on the next event or on `rd.Close()` |
+| [runstate-promotion.svg](diagrams/runstate-promotion.svg) | hello's package-local `runState` promoted to `facade.RunState`: one tested handshake moves next to the mock `Generator`, five hand-written copies retire |
+| [kernel-stop-sequence.svg](diagrams/kernel-stop-sequence.svg) | The shared kernel stop sequence: `Stop` cancels, the unblock hook closes the reader, `done` closes last - when it returns, the reader is gone and `Events()` is closed |
+| [rollback-leak.svg](diagrams/rollback-leak.svg) | `Start` failure ladders in the kernel probes: the `ringbuf.NewReader` rollback closed the collection but left attached uprobe links behind; now every rung releases what that rung attached |
+| [one-handshake-six-probes.svg](diagrams/one-handshake-six-probes.svg) | Before/after: six kernel probes each with their own cancel-only `Stop` and raced `running` bool, versus one mutex-guarded `facade.RunState` |
 
 ## The problem this architecture solves
 
@@ -73,7 +79,7 @@ The fix is a single rule: **the framework knows contracts, not modules.**
 | `internal/runtime` | the capture lifecycle: wire probe → dispatcher → writers, run until done | `config`, `domain`, `events`, `factory`, `output` |
 | `internal/factory` | probe registry (name → constructor) | `domain` |
 | `internal/probe/*` | one capture module per package: eBPF attach, decode into `domain.Event` | `domain`, `factory` (registration only), `ebpfutil` (eBPF support), `probe/facade` |
-| `internal/probe/facade` | shared probe lifecycle for all seven probes (six mocks plus `hello`), plus the mock `Generator` | `domain` only |
+| `internal/probe/facade` | shared probe lifecycle for all seven probes (six mocks plus `hello`), the mock `Generator`, and the kernel reader handshake `RunState` | `domain` only |
 | `internal/events` | dispatcher: pulls events, applies the regex matcher, fans out to writers | `domain`, `output` |
 | `internal/output` | encoders (text/json/csv/pcapng) and writers (stdout/file) | `domain` |
 | `internal/config` | validated settings, YAML loading, flag > file > default precedence | — |
@@ -326,6 +332,30 @@ observe context cancellation
 decision rule in [share-or-standalone.svg](diagrams/share-or-standalone.svg)
 is a hypothesis with a shelf life: re-ask it instead of trusting the old
 diagram.
+
+The shelf life expired one round later, in the best possible way. The 0.14.25
+audit re-asked hello's post-fix contract questions of the five kernel probes
+that still had their own plumbing - bash, zsh, tls, mysql, redis - and every
+one failed the same three cells
+([five-probe-audit.svg](diagrams/five-probe-audit.svg)): cancel-only `Stop`
+against a reader parked in `ringbuf.Read`
+([parked-reader-trap.svg](diagrams/parked-reader-trap.svg)), an `Events()`
+channel nobody ever closed, and a plain `running` bool written by the reader
+goroutine and read by `IsRunning`. hello's 0.14.24 fix had been correct but
+local - exactly the shape the share-or-standalone rule warns about, just one
+floor down: the lifecycle had been shared, the kernel handshake had not. So
+hello's package-local `runState` was promoted to `facade.RunState`, next to
+the mock `Generator` it mirrors
+([runstate-promotion.svg](diagrams/runstate-promotion.svg)), and all six
+kernel probes now run their reader goroutine through it
+([kernel-stop-sequence.svg](diagrams/kernel-stop-sequence.svg),
+[one-handshake-six-probes.svg](diagrams/one-handshake-six-probes.svg)).
+Because the type is platform neutral, its six tests run on every OS - the
+kernel plumbing of all six probes is now mutation-checked on Windows, not
+merely compiled with `GOOS=linux`. The same audit caught a rollback ladder
+rung: a failed `ringbuf.NewReader` in `Start` closed the collection but left
+the already-attached uprobe links behind
+([rollback-leak.svg](diagrams/rollback-leak.svg)).
 
 ### The mock loop is machinery, not per-probe code
 

@@ -1,0 +1,115 @@
+<svg width="100%" viewBox="0 0 680 515" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>hello's local handshake promoted: facade.RunState serves all six kernel probes</title>
+<desc>Before/after architecture. Before: five kernel probes hand-write a cancel-only Stop while hello alone owns a tested runState, trapped in its package. After: the handshake moves next to the mock Generator in internal/probe/facade as RunState, and all six probe packages use it.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="515" fill="#ffffff"/>
+<text class="head" x="28" y="26">Promote the proven handshake, delete the five copies</text>
+<text class="note" x="28" y="44">The 0.14.24 fix was right but local. The architecture answer is the same one the mocks already took: move it into the facade.</text>
+<g class="c-red">
+  <rect class="nb" x="28" y="56" width="624" height="26" rx="6"/>
+  <text class="nt" x="40" y="74">before 0.14.25: one tested handshake, five untested copies</text>
+</g>
+<g class="c-red">
+  <rect class="nb" x="28" y="96" width="96" height="36" rx="6"/>
+  <text class="nt" x="38" y="118">bash</text>
+</g>
+<g class="c-red">
+  <rect class="nb" x="132" y="96" width="96" height="36" rx="6"/>
+  <text class="nt" x="142" y="118">zsh</text>
+</g>
+<g class="c-red">
+  <rect class="nb" x="236" y="96" width="96" height="36" rx="6"/>
+  <text class="nt" x="246" y="118">tls</text>
+</g>
+<g class="c-red">
+  <rect class="nb" x="340" y="96" width="96" height="36" rx="6"/>
+  <text class="nt" x="350" y="118">mysql</text>
+</g>
+<g class="c-red">
+  <rect class="nb" x="444" y="96" width="96" height="36" rx="6"/>
+  <text class="nt" x="454" y="118">redis</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="548" y="96" width="96" height="36" rx="6"/>
+  <text class="nt" x="558" y="118">hello</text>
+</g>
+<line class="arr" x1="284" y1="132" x2="220" y2="158"/>
+<line class="arr" x1="596" y1="132" x2="540" y2="158"/>
+<g class="c-red">
+  <rect class="nb" x="28" y="158" width="384" height="70" rx="6"/>
+  <text class="nt" x="40" y="176">bash / zsh / tls / mysql / redis: hand-written</text>
+  <text class="ns" x="40" y="189">cancel-only Stop, Events() never closed, raced running bool - drift hello already outgrew</text>
+</g>
+<g class="c-teal">
+  <rect class="nb" x="428" y="158" width="224" height="70" rx="6"/>
+  <text class="nt" x="440" y="176">internal/probe/hello/runstate.go</text>
+  <text class="ns" x="440" y="189">tested on any OS, but package-local</text>
+</g>
+<text class="note" x="28" y="246">Same shape as the 0.14.23 mock drift: correct fix, wrong altitude.</text>
+<g class="c-green">
+  <rect class="nb" x="28" y="264" width="624" height="26" rx="6"/>
+  <text class="nt" x="40" y="282">after: one shared, mutex-guarded, mutation-checked RunState</text>
+</g>
+<g class="c-teal">
+  <rect class="nb" x="28" y="304" width="96" height="36" rx="6"/>
+  <text class="nt" x="38" y="326">bash</text>
+</g>
+<line class="arr" x1="76" y1="340" x2="76" y2="364"/>
+<g class="c-teal">
+  <rect class="nb" x="132" y="304" width="96" height="36" rx="6"/>
+  <text class="nt" x="142" y="326">zsh</text>
+</g>
+<line class="arr" x1="180" y1="340" x2="180" y2="364"/>
+<g class="c-teal">
+  <rect class="nb" x="236" y="304" width="96" height="36" rx="6"/>
+  <text class="nt" x="246" y="326">tls</text>
+</g>
+<line class="arr" x1="284" y1="340" x2="284" y2="364"/>
+<g class="c-teal">
+  <rect class="nb" x="340" y="304" width="96" height="36" rx="6"/>
+  <text class="nt" x="350" y="326">mysql</text>
+</g>
+<line class="arr" x1="388" y1="340" x2="388" y2="364"/>
+<g class="c-teal">
+  <rect class="nb" x="444" y="304" width="96" height="36" rx="6"/>
+  <text class="nt" x="454" y="326">redis</text>
+</g>
+<line class="arr" x1="492" y1="340" x2="492" y2="364"/>
+<g class="c-teal">
+  <rect class="nb" x="548" y="304" width="96" height="36" rx="6"/>
+  <text class="nt" x="558" y="326">hello</text>
+</g>
+<line class="arr" x1="596" y1="340" x2="596" y2="364"/>
+<g class="c-green">
+  <rect class="nb" x="28" y="364" width="624" height="92" rx="6"/>
+  <text class="nt" x="42" y="382">internal/probe/facade/runstate.go - facade.RunState</text>
+</g>
+<text class="mono" x="42" y="396">Begin(ctx)            arms the run, returns the cancellable context</text>
+<text class="mono" x="42" y="410">Finish(ch)            deferred by the reader: close(ch), flag, close(done)</text>
+<text class="mono" x="42" y="424">Stop(unblock)         cancel -&gt; unblock hook -&gt; wait for done</text>
+<text class="mono" x="42" y="438">IsRunning()           mutex-guarded flag, race-free by construction</text>
+<text class="note" x="28" y="470">Six RunState tests live in the facade package: every kernel probe is regression-tested on Windows.</text>
+<text class="note" x="28" y="486">hello/impl_linux.go keeps only the genuinely kernel-specific parts: embedded object, tracepoint attach, ringbuf decode.</text>
+</svg>

@@ -18,6 +18,7 @@ import (
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
 	"github.com/XingyunXing789/ecapture-study-project/internal/ebpfutil"
+	"github.com/XingyunXing789/ecapture-study-project/internal/probe/facade"
 )
 
 //go:embed zsh_bpf.o
@@ -26,14 +27,18 @@ var bpfObj []byte
 var stdErr = os.Stderr
 
 // bpfImpl attaches a uretprobe to /bin/zsh:zleentry and streams commands.
+// The reader goroutine's exit handshake (synchronous Stop, closed Events(),
+// race-free IsRunning) lives in the shared facade.RunState: before 0.14.25
+// this file cancelled a context and returned, leaving the reader parked in
+// ringbuf.Read until the next command arrived.
 type bpfImpl struct {
-	coll    *ebpf.Collection
-	tpLink  link.Link
-	rd      *ringbuf.Reader
-	cancel  context.CancelFunc
-	running bool
-	pid     uint64
-	comm    string
+	run facade.RunState
+
+	coll   *ebpf.Collection
+	tpLink link.Link
+	rd     *ringbuf.Reader
+	pid    uint64
+	comm   string
 }
 
 // Configure stores the --pid/--comm filter values.
@@ -81,20 +86,21 @@ func (b *bpfImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 
 	rd, err := ringbuf.NewReader(coll.Maps["events"])
 	if err != nil {
+		_ = b.tpLink.Close() // release the already-attached uretprobe
+		b.tpLink = nil
 		coll.Close()
 		return fmt.Errorf("zsh probe: ringbuf reader: %w", err)
 	}
 	b.rd = rd
 
-	runCtx, cancel := context.WithCancel(ctx)
-	b.cancel = cancel
-	b.running = true
+	// All fallible work is done: from here the reader guarantees finish().
+	runCtx := b.run.Begin(ctx)
 	go b.readLoop(runCtx, rd, ch)
 	return nil
 }
 
 func (b *bpfImpl) readLoop(ctx context.Context, rd *ringbuf.Reader, ch chan<- domain.Event) {
-	defer func() { b.running = false }()
+	defer b.run.Finish(ch)
 	for {
 		select {
 		case <-ctx.Done():
@@ -128,10 +134,16 @@ func (b *bpfImpl) readLoop(ctx context.Context, rd *ringbuf.Reader, ch chan<- do
 	}
 }
 
+// Stop cancels the run, closes the reader to unblock a parked ringbuf.Read,
+// and waits for the reader to exit: when Stop returns, IsRunning is false
+// and Events() is closed. A second Stop is a no-op through the closed done
+// channel.
 func (b *bpfImpl) Stop(ctx context.Context) error {
-	if b.cancel != nil {
-		b.cancel()
-	}
+	b.run.Stop(func() {
+		if b.rd != nil {
+			_ = b.rd.Close() // wakes Read; a second Close returns ErrClosed, ignored
+		}
+	})
 	return nil
 }
 
@@ -148,4 +160,4 @@ func (b *bpfImpl) Close() error {
 	return nil
 }
 
-func (b *bpfImpl) IsRunning() bool { return b.running }
+func (b *bpfImpl) IsRunning() bool { return b.run.IsRunning() }

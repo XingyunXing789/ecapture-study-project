@@ -4,7 +4,7 @@
 // attaches the execve tracepoint and reads the ringbuf. The lifecycle
 // (explicit states, fresh channel per run, Close stops the run) is inherited
 // from the shared facade; this file owns only the kernel plumbing and its
-// reader goroutine, whose exit handshake lives in runState.
+// reader goroutine, whose exit handshake lives in the shared facade.RunState.
 package hello
 
 import (
@@ -34,7 +34,7 @@ var stdErr = os.Stderr
 
 // kernelImpl is the capture engine behind the hello facade on Linux.
 type kernelImpl struct {
-	run runState
+	run facade.RunState
 
 	mu     sync.Mutex
 	tpLink link.Link
@@ -86,7 +86,7 @@ func (k *kernelImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 	k.tpLink, k.coll, k.rd = l, coll, rd
 	k.mu.Unlock()
 
-	runCtx := k.run.begin(ctx)
+	runCtx := k.run.Begin(ctx)
 	go k.readLoop(runCtx, ch, rd)
 	return nil
 }
@@ -96,7 +96,7 @@ func (k *kernelImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 // closes the reader to wake a parked read; the exit handshake in runState
 // closes Events() exactly once and releases the waiting Stop last.
 func (k *kernelImpl) readLoop(ctx context.Context, ch chan<- domain.Event, rd *ringbuf.Reader) {
-	defer k.run.finish(ch)
+	defer k.run.Finish(ch)
 	for {
 		select {
 		case <-ctx.Done():
@@ -138,7 +138,7 @@ func (k *kernelImpl) Stop(ctx context.Context) error {
 	k.mu.Lock()
 	rd := k.rd
 	k.mu.Unlock()
-	k.run.stop(func() {
+	k.run.Stop(func() {
 		if rd != nil {
 			_ = rd.Close() // wakes Read; a second Close returns ErrClosed, ignored
 		}
@@ -167,4 +167,4 @@ func (k *kernelImpl) Close() error {
 	return errors.Join(errs...)
 }
 
-func (k *kernelImpl) IsRunning() bool { return k.run.isRunning() }
+func (k *kernelImpl) IsRunning() bool { return k.run.IsRunning() }

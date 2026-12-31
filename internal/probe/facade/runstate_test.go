@@ -1,4 +1,4 @@
-package hello
+package facade
 
 import (
 	"context"
@@ -22,30 +22,31 @@ func (fakeEvent) Fields() map[string]any { return nil }
 
 // reader goroutine that exits like the real one: it waits for cancellation,
 // takes a while to actually exit, then runs the finish handshake.
-func spawnFakeReader(rs *runState, runCtx context.Context, ch chan domain.Event) <-chan struct{} {
+func spawnFakeReader(rs *RunState, runCtx context.Context, ch chan domain.Event) <-chan struct{} {
 	exited := make(chan struct{})
 	go func() {
 		defer close(exited)
 		<-runCtx.Done()
 		time.Sleep(20 * time.Millisecond) // exiting is never instantaneous
-		rs.finish(ch)
+		rs.Finish(ch)
 	}()
 	return exited
 }
 
 // Stop must cancel, then wait: when it returns the reader is gone, the
-// running flag is false and Events() is closed. The 0.14.23-and-earlier
-// hello.Stop only called cancel and returned, so IsRunning could stay true
-// indefinitely (ringbuf.Read does not wake on cancellation).
+// running flag is false and Events() is closed. The 0.14.24-and-earlier
+// bash/zsh/tls/mysql/redis Stop only called cancel and returned, so
+// IsRunning could stay true indefinitely (ringbuf.Read does not wake on
+// cancellation) — the same defect hello already outgrew in 0.14.24.
 func TestRunStateStopWaitsForReaderExit(t *testing.T) {
-	var rs runState
+	var rs RunState
 	ch := make(chan domain.Event, 1)
-	runCtx := rs.begin(context.Background())
+	runCtx := rs.Begin(context.Background())
 	readerExited := spawnFakeReader(&rs, runCtx, ch)
 
 	stopped := make(chan struct{})
 	go func() {
-		rs.stop(nil)
+		rs.Stop(nil)
 		close(stopped)
 	}()
 	select {
@@ -58,8 +59,8 @@ func TestRunStateStopWaitsForReaderExit(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("reader outlived stop")
 	}
-	if rs.isRunning() {
-		t.Error("runState still reports running after stop returned")
+	if rs.IsRunning() {
+		t.Error("RunState still reports running after stop returned")
 	}
 	select {
 	case _, ok := <-ch:
@@ -73,24 +74,24 @@ func TestRunStateStopWaitsForReaderExit(t *testing.T) {
 
 // A reader parked in a kernel read does not observe context cancellation:
 // stop's unblock hook (closing the ringbuf reader) must release it, or stop
-// would hang on a quiet machine where no execve ever arrives.
+// would hang on a quiet machine where no event ever arrives.
 func TestRunStateStopUnblocksParkedReader(t *testing.T) {
-	var rs runState
+	var rs RunState
 	ch := make(chan domain.Event, 1)
-	rs.begin(context.Background())
+	rs.Begin(context.Background())
 
 	parked := make(chan struct{})
 	unblocked := make(chan struct{})
 	go func() {
 		<-parked
 		<-unblocked // simulates ringbuf.Read waking on reader Close
-		rs.finish(ch)
+		rs.Finish(ch)
 	}()
 	close(parked)
 
 	done := make(chan struct{})
 	go func() {
-		rs.stop(func() { close(unblocked) })
+		rs.Stop(func() { close(unblocked) })
 		close(done)
 	}()
 	select {
@@ -103,21 +104,21 @@ func TestRunStateStopUnblocksParkedReader(t *testing.T) {
 // Without an unblock hook and a parked reader, a stop on a machine with no
 // events would wait forever; with the hook it returns promptly.
 func TestRunStateStopTimesOutWithoutUnblock(t *testing.T) {
-	var rs runState
+	var rs RunState
 	ch := make(chan domain.Event, 1)
-	rs.begin(context.Background())
+	rs.Begin(context.Background())
 
 	// Reader parked in "Read": the park channel is never closed, so the
 	// reader cannot exit and stop must honestly keep waiting.
 	parked := make(chan struct{})
 	go func() {
 		<-parked
-		rs.finish(ch)
+		rs.Finish(ch)
 	}()
 
 	done := make(chan struct{})
 	go func() {
-		rs.stop(nil) // no unblock: the parked reader never wakes
+		rs.Stop(nil) // no unblock: the parked reader never wakes
 		close(done)
 	}()
 	select {
@@ -131,47 +132,47 @@ func TestRunStateStopTimesOutWithoutUnblock(t *testing.T) {
 
 // stop is a no-op before the first begin and safe to call more than once.
 func TestRunStateStopIsNoopAndIdempotent(t *testing.T) {
-	var rs runState
-	rs.stop(nil) // before any run: must not panic or block
-	if rs.isRunning() {
-		t.Error("fresh runState reports running")
+	var rs RunState
+	rs.Stop(nil) // before any run: must not panic or block
+	if rs.IsRunning() {
+		t.Error("fresh RunState reports running")
 	}
 
 	ch := make(chan domain.Event, 1)
-	runCtx := rs.begin(context.Background())
+	runCtx := rs.Begin(context.Background())
 	go func() {
 		<-runCtx.Done()
-		rs.finish(ch)
+		rs.Finish(ch)
 	}()
-	rs.stop(nil)
-	rs.stop(nil) // second stop: the done channel is already closed
-	if rs.isRunning() {
-		t.Error("runState reports running after two stops")
+	rs.Stop(nil)
+	rs.Stop(nil) // second stop: the done channel is already closed
+	if rs.IsRunning() {
+		t.Error("RunState reports running after two stops")
 	}
 }
 
 // Each run gets its own handshake state, so a stopped run can be followed by
 // a fresh one — the facade re-Initialize path depends on this.
 func TestRunStateBeginAfterStopStartsFreshRun(t *testing.T) {
-	var rs runState
+	var rs RunState
 	ch1 := make(chan domain.Event, 1)
-	ctx1 := rs.begin(context.Background())
+	ctx1 := rs.Begin(context.Background())
 	go func() {
 		<-ctx1.Done()
-		rs.finish(ch1)
+		rs.Finish(ch1)
 	}()
-	rs.stop(nil)
+	rs.Stop(nil)
 
-	ctx2 := rs.begin(context.Background())
-	if !rs.isRunning() {
+	ctx2 := rs.Begin(context.Background())
+	if !rs.IsRunning() {
 		t.Fatal("second begin does not report running")
 	}
 	ch2 := make(chan domain.Event, 1)
 	go func() {
 		<-ctx2.Done()
-		rs.finish(ch2)
+		rs.Finish(ch2)
 	}()
-	rs.stop(nil)
+	rs.Stop(nil)
 
 	select {
 	case _, ok := <-ch1:
@@ -188,5 +189,27 @@ func TestRunStateBeginAfterStopStartsFreshRun(t *testing.T) {
 		}
 	default:
 		t.Fatal("second run's Events channel was not closed")
+	}
+}
+
+// Finish must be race-free against IsRunning: the reader goroutine flips the
+// flag while any caller may poll it. Run under -race in CI.
+func TestRunStateIsRunningRacesWithFinish(t *testing.T) {
+	var rs RunState
+	ch := make(chan domain.Event, 1)
+	runCtx := rs.Begin(context.Background())
+	exited := make(chan struct{})
+	go func() {
+		defer close(exited)
+		<-runCtx.Done()
+		for i := 0; i < 50; i++ {
+			_ = rs.IsRunning() // poll while the reader is exiting
+		}
+		rs.Finish(ch)
+	}()
+	rs.Stop(nil)
+	<-exited
+	if rs.IsRunning() {
+		t.Error("RunState reports running after finish")
 	}
 }

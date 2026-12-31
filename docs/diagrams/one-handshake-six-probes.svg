@@ -1,0 +1,71 @@
+<svg width="100%" viewBox="0 0 680 470" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Six kernel probes, one handshake: what the migration changed in code</title>
+<desc>The five hand-written kernel impls carried a cancel func and a racy running bool each; after the migration they carry one facade.RunState field, their readLoops defer Finish(ch), and their Stop delegates to run.Stop with an rd.Close unblock hook.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="470" fill="#ffffff"/>
+<text class="head" x="28" y="26">The struct diff that deletes five lifecycles</text>
+<text class="note" x="28" y="44">Every kernel impl keeps its plumbing (coll, links, rd) and swaps two lifecycle fields for one tested type.</text>
+<g class="c-red">
+  <rect class="nb" x="28" y="56" width="300" height="26" rx="6"/>
+  <text class="nt" x="40" y="74">before: 5 identical hand-written fields</text>
+</g>
+<text class="mono" x="40" y="86">type bpfImpl struct {        (x5)</text>
+<text class="mono" x="40" y="102">    coll    *ebpf.Collection</text>
+<text class="mono" x="40" y="118">    links   []link.Link</text>
+<text class="mono" x="40" y="134">    rd      *ringbuf.Reader</text>
+<g class="c-red"><rect class="nb" x="28" y="139" width="300" height="15" rx="3"/></g>
+<text class="mono" x="40" y="150">-   cancel  context.CancelFunc</text>
+<g class="c-red"><rect class="nb" x="28" y="155" width="300" height="15" rx="3"/></g>
+<text class="mono" x="40" y="166">-   running bool</text>
+<text class="mono" x="40" y="182">    pid, comm</text>
+<text class="mono" x="40" y="198">}</text>
+<text class="cell" x="40" y="220">cancel-only Stop; Events() never closed; IsRunning read a raced bool.</text>
+<g class="c-green">
+  <rect class="nb" x="352" y="56" width="300" height="26" rx="6"/>
+  <text class="nt" x="364" y="74">after: one field, one handshake</text>
+</g>
+<text class="mono" x="364" y="86">type bpfImpl struct {        (x6)</text>
+<g class="c-green"><rect class="nb" x="352" y="91" width="300" height="15" rx="3"/></g>
+<text class="mono" x="364" y="102">+   run     facade.RunState</text>
+<text class="mono" x="364" y="118">    coll    *ebpf.Collection</text>
+<text class="mono" x="364" y="134">    links   []link.Link</text>
+<text class="mono" x="364" y="150">    rd      *ringbuf.Reader</text>
+<text class="mono" x="364" y="166">    pid, comm</text>
+<text class="mono" x="364" y="182">}</text>
+<text class="mono" x="364" y="198"></text>
+<text class="mono" x="364" y="214">Stop: run.Stop(rd.Close hook)</text>
+<text class="mono" x="364" y="230">readLoop defer run.Finish(ch)</text>
+<g class="c-gray">
+  <rect class="nb" x="28" y="260" width="624" height="118" rx="6"/>
+  <text class="nt" x="42" y="278">What the migration bought</text>
+</g>
+<text class="cell" x="42" y="294">deleted        5 hand-written Stop bodies + 5 racy running flags + 5 never-closed channels</text>
+<text class="cell" x="42" y="311">promoted       hello's runState -&gt; facade.RunState (was package-local, tested in hello only)</text>
+<text class="cell" x="42" y="328">added          6 RunState tests in the facade package, incl. the parked-reader and race cases</text>
+<text class="cell" x="42" y="345">fixed          3 rollback rungs (bash, zsh, tls): ringbuf.NewReader failure now releases links</text>
+<text class="cell" x="42" y="362">unchanged      every mock probe: facade.Generator already provided the same handshake</text>
+<text class="note" x="28" y="402">The linter enforces the migration: a kernel impl without a RunState field has no way to satisfy the Stop contract tests.</text>
+<text class="note" x="28" y="418">Read the diff as a rule: lifecycle machinery lives in the facade; probe packages keep protocol and kernel details.</text>
+</svg>

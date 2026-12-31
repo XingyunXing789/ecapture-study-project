@@ -3,6 +3,39 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.25
+
+### Fixed
+- The 0.14.24 lesson stayed local to `hello`. The audit for this round asked
+  hello's post-fix contract questions of the five remaining kernel probes
+  (bash, zsh, tls, mysql, redis) and every one failed the same three cells:
+  their `Stop` only cancelled a context while the reader stayed parked in
+  `ringbuf.Read` (which does not observe context cancellation), so `Stop`
+  returned before the reader exited and `IsRunning` stayed true until the
+  next packet happened to arrive; nothing ever closed `Events()`, unlike
+  every mock probe; and the `running` flag was a plain bool written by the
+  reader goroutine and read by `IsRunning` - a data race the race detector
+  flags.
+- Rollback leaks in `Start`: when `ringbuf.NewReader` failed, bash, zsh and
+  tls closed the eBPF collection but left the already-attached uprobe/tracepoint
+  links attached. The runner's deferred `Close` bounded the leak, but a
+  failed `Start` now releases everything it attached itself.
+
+### Changed
+- hello's package-local `runState` was promoted to the shared
+  `internal/probe/facade.RunState` and all six kernel probes now run their
+  reader goroutine through it: `Begin` arms the handshake, the reader defers
+  `Finish` (closing `Events()` exactly once), and `Stop` cancels, runs an
+  unblock hook (`rd.Close()`, waking the parked read) and waits for `done`,
+  which closes last. One tested implementation now serves bash, zsh, tls,
+  mysql, redis and hello; the five hand-written copies are gone. `IsRunning`
+  reads the mutex-guarded flag instead of a raced bool.
+- Mutation checks moved with the code: the six `RunState` tests in the facade
+  package kill the guard mutations (skip the wait, skip the unblock hook,
+  skip the nil-cancel guard, skip the channel close, skip the flag flips)
+  on every OS, so the kernel plumbing of all six probes is regression-tested
+  on Windows, not just compiled with `GOOS=linux`.
+
 ## 0.14.24
 
 ### Fixed
