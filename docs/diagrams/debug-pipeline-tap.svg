@@ -1,0 +1,91 @@
+<svg width="100%" viewBox="0 0 680 414" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Where --debug taps in: a gate in the Runner, not in the event stream</title>
+<desc>Architecture of the debug wiring. The flag and YAML value reach Runner through domain.Configuration.GetDebug(); Runner.debugf prints [debug] config, pipeline and per-source lines to Log (stderr), leaving stdout and --output-file untouched.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="414" fill="#ffffff"/>
+<text class="head" x="28" y="26">Fix architecture: one gate, three observation points, zero effect on events</text>
+<text class="note" x="28" y="44">The value already travelled three links; the last link (a reader in Runner) was missing.</text>
+<g class="c-gray">
+  <rect class="nb" x="28" y="66" width="112" height="56" rx="6"/>
+  <text class="nt" x="36" y="84">flag / YAML</text>
+  <text class="ns" x="36" y="97">--debug, debug: true</text>
+</g>
+<line class="arr" x1="140" y1="94" x2="156" y2="94"/>
+<g class="c-gray">
+  <rect class="nb" x="156" y="66" width="112" height="56" rx="6"/>
+  <text class="nt" x="164" y="84">CommonConfig</text>
+  <text class="ns" x="164" y="97">Debug bool</text>
+</g>
+<line class="arr" x1="268" y1="94" x2="284" y2="94"/>
+<g class="c-gray">
+  <rect class="nb" x="284" y="66" width="112" height="56" rx="6"/>
+  <text class="nt" x="292" y="84">Configuration</text>
+  <text class="ns" x="292" y="97">GetDebug()</text>
+</g>
+<line class="arr" x1="396" y1="94" x2="412" y2="94"/>
+<g class="c-green">
+  <rect class="nb" x="412" y="66" width="112" height="56" rx="6"/>
+  <text class="nt" x="420" y="84">Runner gate</text>
+  <text class="ns" x="420" y="97">debugf(...)</text>
+</g>
+<line class="arr" x1="524" y1="94" x2="540" y2="94"/>
+<g class="c-blue">
+  <rect class="nb" x="540" y="66" width="112" height="56" rx="6"/>
+  <text class="nt" x="548" y="84">Log (stderr)</text>
+  <text class="ns" x="548" y="97">events untouched</text>
+</g>
+<text class="th" x="36" y="156">[debug] line</text>
+<text class="th" x="186" y="156">emitted when</text>
+<text class="th" x="336" y="156">fields</text>
+<g class="c-gray"><rect class="nb" x="28" y="166" width="624" height="34" rx="4"/></g>
+<text class="mono" x="36" y="187">[debug] config:</text>
+<text class="cell" x="186" y="187">after Validate</text>
+<text class="cell" x="336" y="187">probe, dry-run, output, filter, max-events, pid, comm</text>
+<g class="c-gray"><rect class="nb" x="28" y="206" width="624" height="34" rx="4"/></g>
+<text class="mono" x="36" y="227">[debug] pipeline:</text>
+<text class="cell" x="186" y="227">after dispatcher + matcher</text>
+<text class="cell" x="336" y="227">encoder type, writer count, regex-filter on/off</text>
+<g class="c-gray"><rect class="nb" x="28" y="246" width="624" height="34" rx="4"/></g>
+<text class="mono" x="36" y="267">[debug] source:</text>
+<text class="cell" x="186" y="267">after dispatcher.Run</text>
+<text class="cell" x="336" y="267">every event source with its count (summary shows top 3)</text>
+<g class="c-red">
+  <rect class="nb" x="28" y="294" width="300" height="62" rx="6"/>
+  <text class="nt" x="38" y="311">before: chain ended at GetDebug()</text>
+  <text class="ns" x="38" y="325">GetDebug() was defined and never called:</text>
+  <text class="ns" x="38" y="339">the value had no fourth link, so the flag</text>
+  <text class="ns" x="38" y="353">could not change any output.</text>
+</g>
+<g class="c-blue">
+  <rect class="nb" x="352" y="294" width="300" height="62" rx="6"/>
+  <text class="nt" x="362" y="311">after: Runner is the fourth link</text>
+  <text class="ns" x="362" y="325">debug := r.Cfg.GetDebug()</text>
+  <text class="ns" x="362" y="339">if !debug { return }  // gate in one place</text>
+  <text class="ns" x="362" y="353">fmt.Fprintf(logw, "[debug] "+...)</text>
+</g>
+<text class="note" x="28" y="378">The gate lives once, in Runner, so every probe and every future probe command inherits it with no extra code.</text>
+<text class="note" x="28" y="394">Logged values come after Validate(), so the summary shows normalized defaults (empty --output becomes text).</text>
+<text class="note" x="28" y="410">Debug output goes to Log only; encoding and writers never see it, so JSON/CSV/pcapng output stays parseable.</text>
+</svg>

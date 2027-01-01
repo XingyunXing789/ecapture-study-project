@@ -10,5 +10,5 @@ max-events: 0           # stop after N events; 0 means unlimited
 pid: 0                  # only this process id; 0 means all
 comm: ""                # only processes whose name has this prefix
 
-debug: false
+debug: false            # true prints [debug] config/pipeline/source lines to stderr
 dry-run: false          # true runs the mock probe (no eBPF, any platform)

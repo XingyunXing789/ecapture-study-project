@@ -69,6 +69,12 @@ no rendering toolchain required:
 | [hello-userspace-filter.svg](diagrams/hello-userspace-filter.svg) | Architecture: `hello` has no `filter_cfg` map, so its `peerFilter` runs in userspace between parsing the record and sending on `Events()` |
 | [filter-surface-parity.svg](diagrams/filter-surface-parity.svg) | Architecture idea: one process rule, three execution surfaces (kernel `skip_event`, mock `MatchProcess`, hello `peerFilter`), with `Validate` as the shared boundary contract |
 | [seam-audit-map.svg](diagrams/seam-audit-map.svg) | The two 0.14.28 defects as two seams (width and ownership) and the rule they share: every narrowing and every hand-off needs one owner that checks the contract |
+| [knob-audit.svg](diagrams/knob-audit.svg) | How the 0.14.29 `--debug` defect was found: every config knob traced to its consumer; `--debug` had a flag, YAML key, field and getter but zero call sites |
+| [debug-pipeline-tap.svg](diagrams/debug-pipeline-tap.svg) | Architecture: `Runner` gates `[debug]` diagnostics on `GetDebug()` at three observation points (config, pipeline, every source) and writes them to `Log` only |
+| [mock-comm-ruler.svg](diagrams/mock-comm-ruler.svg) | How the 0.14.29 fixture defect was found: `TASK_COMM_LEN` is 16 bytes including NUL, yet `tls`/`gotls` mocks emitted 17-byte process names |
+| [comm-parity-chain.svg](diagrams/comm-parity-chain.svg) | Optimization logic: the exact `--comm` of the mock's own identity was rejected by `Validate` before reaching `MatchProcess`; shortened fixtures complete the chain |
+| [comm-bytes-vs-chars.svg](diagrams/comm-bytes-vs-chars.svg) | Why the `--comm` error said characters: five CJK runes are 15 bytes (accepted) while six runes plus one byte is 16 (rejected); both messages now say bytes |
+| [guard-mutation-matrix.svg](diagrams/guard-mutation-matrix.svg) | Round 0.14.29 proof map: 3 failing tests first, then 8 single-guard mutations and the test that caught each, 8/8 killed |
 
 ## The problem this architecture solves
 
@@ -473,6 +479,24 @@ before any of them sees a value
 defects were seams between two representations of one parameter, width and
 ownership, and both are covered by the same rule
 ([seam-audit-map.svg](diagrams/seam-audit-map.svg)).
+
+0.14.29 audited the knobs themselves. Every configuration knob was traced
+from flag and YAML key to a consumer; `--debug` had a flag, a YAML key, a
+struct field and a getter, but no call site - the advertised verbose logging
+changed nothing ([knob-audit.svg](diagrams/knob-audit.svg)). `Runner` is now
+the consumer: one gate turns on `[debug]` lines for the normalized
+configuration, the encoder/writer pipeline and every event source, written
+to `Log` so event streams stay untouched
+([debug-pipeline-tap.svg](diagrams/debug-pipeline-tap.svg)). The same audit
+asked whether fixtures obey the invariants they stand in for: the `tls` and
+`gotls` mocks emitted 17-byte process names against the kernel's 15-byte
+`TASK_COMM_LEN` budget ([mock-comm-ruler.svg](diagrams/mock-comm-ruler.svg)),
+so passing the mock's own name to `--comm` failed validation and never
+reached `MatchProcess` ([comm-parity-chain.svg](diagrams/comm-parity-chain.svg)).
+Both fixtures now fit, and the `--comm` error says bytes - the unit the check
+actually counts ([comm-bytes-vs-chars.svg](diagrams/comm-bytes-vs-chars.svg)).
+Eight mutations, one per guard, were all killed
+([guard-mutation-matrix.svg](diagrams/guard-mutation-matrix.svg)).
 
 ### Encoders and constructors keep their contracts
 

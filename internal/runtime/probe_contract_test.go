@@ -449,3 +449,89 @@ func TestRegisteredProbesStopIsSynchronous(t *testing.T) {
 		})
 	}
 }
+
+// firstMockEventComm runs one unfiltered dry-run of the probe and returns the
+// simulated process name carried by its first event, if the event exposes one.
+func firstMockEventComm(t *testing.T, pt factory.ProbeType) (string, bool) {
+	t.Helper()
+	p, err := factory.CreateProbe(pt)
+	if err != nil {
+		t.Fatalf("CreateProbe(%q): %v", pt, err)
+	}
+	cfg := &config.CommonConfig{OutputFormat: "text", DryRun: true}
+	if err := p.Initialize(context.Background(), cfg); err != nil {
+		t.Fatalf("%s Initialize: %v", pt, err)
+	}
+	if err := p.Start(context.Background()); err != nil {
+		t.Fatalf("%s Start: %v", pt, err)
+	}
+	defer func() { _ = p.Close() }()
+
+	select {
+	case ev, ok := <-p.Events():
+		if !ok || ev == nil {
+			t.Fatalf("%s: unfiltered dry-run produced no event", pt)
+		}
+		v, ok := ev.Fields()["comm"]
+		if !ok {
+			return "", false
+		}
+		comm, ok := v.(string)
+		if !ok {
+			t.Fatalf("%s: comm field has type %T, want string", pt, v)
+		}
+		return comm, true
+	case <-time.After(3 * time.Second):
+		t.Fatalf("%s: timed out waiting for the first event", pt)
+		return "", false
+	}
+}
+
+// TestMockProbeEventCommsFitKernelLimit guards the dry-run parity promise from
+// the other direction: the simulated process identity itself must be a name
+// the kernel could actually report. TASK_COMM_LEN is 16 bytes including the
+// NUL, so bpf_get_current_comm yields at most 15 bytes. tls and gotls used to
+// emit 17-byte comms ("mock-https-client", "gotls-demo-client"): names no real
+// process can have and that config.Validate rejects as --comm, so the mock's
+// own identity could not be selected exactly the way a real capture's could.
+// The second half demands that --comm <that exact comm> really selects the
+// mock's events, not merely that validation accepts the string.
+func TestMockProbeEventCommsFitKernelLimit(t *testing.T) {
+	for _, pt := range mockProbeTypes() {
+		t.Run(string(pt), func(t *testing.T) {
+			comm, ok := firstMockEventComm(t, pt)
+			if !ok {
+				t.Skipf("%s mock events carry no comm field", pt)
+			}
+			if len(comm) > 15 {
+				t.Fatalf("%s mock emits comm %q (%d bytes), longer than the 15-byte kernel comm limit",
+					pt, comm, len(comm))
+			}
+
+			cfg := &config.CommonConfig{OutputFormat: "text", DryRun: true, Comm: comm, MaxEvents: 1}
+			if err := cfg.Validate(); err != nil {
+				t.Fatalf("%s mock comm %q is rejected as a --comm filter: %v", pt, comm, err)
+			}
+			p, err := factory.CreateProbe(pt)
+			if err != nil {
+				t.Fatalf("CreateProbe(%q): %v", pt, err)
+			}
+			if err := p.Initialize(context.Background(), cfg); err != nil {
+				t.Fatalf("%s Initialize with --comm %q: %v", pt, comm, err)
+			}
+			if err := p.Start(context.Background()); err != nil {
+				t.Fatalf("%s Start with --comm %q: %v", pt, comm, err)
+			}
+			defer func() { _ = p.Close() }()
+
+			select {
+			case ev, ok := <-p.Events():
+				if !ok || ev == nil {
+					t.Fatalf("%s: --comm %q selected none of the mock's own events", pt, comm)
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatalf("%s: timed out waiting for an event with --comm %q", pt, comm)
+			}
+		})
+	}
+}

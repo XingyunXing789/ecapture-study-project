@@ -28,9 +28,13 @@ func (m *mockImpl) Configure(cfg domain.Configuration) {
 }
 
 func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
+	// comm must fit the kernel TASK_COMM_LEN (15 bytes + NUL): a longer name
+	// cannot come from bpf_get_current_comm and config.Validate rejects it as
+	// --comm, which would make the mock's own identity unselectable. It used
+	// to be "gotls-demo-client" (17 bytes).
 	const (
 		pid  = uint32(5678)
-		comm = "gotls-demo-client"
+		comm = "gotls-demo-cli"
 	)
 	sample := []struct{ dst, payload, direction string }{
 		{"example.com:443", "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n", "out"},

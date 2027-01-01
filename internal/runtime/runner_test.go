@@ -1,12 +1,14 @@
 package runtime
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -403,5 +405,64 @@ func TestRunnerReturnsCleanupErrors(t *testing.T) {
 	}
 	if !errors.Is(err, errProbeClose) {
 		t.Errorf("Run error = %v, want it to wrap %v", err, errProbeClose)
+	}
+}
+
+// --debug is advertised by every probe command ("verbose logging"), stored in
+// CommonConfig, exposed through domain.Configuration.GetDebug() and accepted
+// in the YAML config file — but until this test nothing ever read it: the
+// output with and without --debug was byte-for-byte identical. Debug must now
+// emit diagnostics on the runner's Log writer (stderr in the CLI): the
+// effective configuration, the encoder/writer pipeline and every event source.
+func TestRunnerDebugEmitsConfigPipelineAndSources(t *testing.T) {
+	var log bytes.Buffer
+	cfg := &config.CommonConfig{
+		OutputFormat: "text",
+		MaxEvents:    1,
+		DryRun:       true,
+		Debug:        true,
+		Pid:          4242,
+		Comm:         "bash",
+		Filter:       "whoami",
+	}
+	r := &Runner{Cfg: cfg, Type: factory.ProbeTypeBash, Log: &log}
+
+	if err := r.Run(context.Background()); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	out := log.String()
+	for _, want := range []string{
+		"[debug] config:",
+		"probe=bash",
+		"dry-run=true",
+		"output=text",
+		"pid=4242",
+		`comm="bash"`,
+		`filter="whoami"`,
+		"max-events=1",
+		"[debug] pipeline:",
+		"encoder=output.TextEncoder",
+		"writers=1",
+		"[debug] source:",
+		"pid 4242 bash",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("debug log missing %q\n--- log ---\n%s", want, out)
+		}
+	}
+}
+
+// Without --debug the runner must stay quiet: no [debug] lines may leak into
+// the log. This is the mutation guard for the GetDebug() gate.
+func TestRunnerEmitsNoDebugLinesWithoutDebugFlag(t *testing.T) {
+	var log bytes.Buffer
+	cfg := &config.CommonConfig{OutputFormat: "text", MaxEvents: 1, DryRun: true}
+	r := &Runner{Cfg: cfg, Type: factory.ProbeTypeBash, Log: &log}
+
+	if err := r.Run(context.Background()); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if strings.Contains(log.String(), "[debug]") {
+		t.Errorf("no [debug] lines expected when Debug is false, got:\n%s", log.String())
 	}
 }

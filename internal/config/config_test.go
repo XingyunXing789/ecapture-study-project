@@ -2,6 +2,7 @@ package config
 
 import (
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -134,5 +135,26 @@ func TestValidateRejectsInvalidFilterAfterReuse(t *testing.T) {
 	}
 	if c.GetFilter() != nil {
 		t.Fatalf("failed validation left stale filter regexp %q", c.GetFilter().String())
+	}
+}
+
+// The --comm limit is the kernel's TASK_COMM_LEN (16 bytes including the NUL
+// terminator), so the check counts BYTES, not characters. The error message
+// used to say "characters": a process named with multibyte UTF-8 (say five
+// CJK runes = 15 bytes, accepted) then hit a message claiming 15 characters
+// were the limit while a six-character name was rejected. Pin both the byte
+// accounting and the wording so the message cannot drift from the check.
+func TestValidateCommLimitCountsBytesNotCharacters(t *testing.T) {
+	atLimit := &CommonConfig{OutputFormat: "text", Comm: strings.Repeat("中", 5)} // 5 runes, 15 bytes
+	if err := atLimit.Validate(); err != nil {
+		t.Fatalf("15-byte comm should be accepted: %v", err)
+	}
+	overLimit := &CommonConfig{OutputFormat: "text", Comm: strings.Repeat("中", 5) + "a"} // 16 bytes
+	err := overLimit.Validate()
+	if err == nil {
+		t.Fatal("16-byte comm should be rejected")
+	}
+	if !strings.Contains(err.Error(), "bytes") {
+		t.Errorf("error %q should express the limit in bytes, not characters", err)
 	}
 }

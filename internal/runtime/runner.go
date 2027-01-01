@@ -41,6 +41,20 @@ func (r *Runner) Run(ctx context.Context) (err error) {
 	if logw == nil {
 		logw = io.Discard
 	}
+	// --debug used to be a dead knob: the flag, the YAML key and the
+	// GetDebug() method on domain.Configuration all existed, but nothing read
+	// them, so --debug printed exactly the same output as no flag at all.
+	// With the gate below the flag finally has a consumer: "[debug]" lines
+	// describing the effective configuration, the output pipeline and every
+	// event source go to Log (stderr for the CLI), leaving event streams
+	// (stdout / --output-file) untouched.
+	debug := r.Cfg.GetDebug()
+	debugf := func(format string, args ...any) {
+		if !debug {
+			return
+		}
+		fmt.Fprintf(logw, "[debug] "+format+"\n", args...)
+	}
 
 	// The limit helper forwards events in its own goroutine. Cancel that
 	// goroutine on every exit path, including errors and early cancellation,
@@ -53,6 +67,11 @@ func (r *Runner) Run(ctx context.Context) (err error) {
 	if err := r.Cfg.Validate(); err != nil {
 		return err
 	}
+	// Logged after Validate so it shows the normalized values (for example the
+	// default OutputFormat "text") the run is actually going to use.
+	debugf("config: probe=%s dry-run=%v output=%s output-file=%q filter=%q max-events=%d pid=%d comm=%q",
+		r.Type, r.Cfg.GetDryRun(), r.Cfg.OutputFormat, r.Cfg.OutputFile, r.Cfg.Filter,
+		r.Cfg.MaxEvents, r.Cfg.Pid, r.Cfg.Comm)
 
 	probe, err := factory.CreateProbe(r.Type)
 	if err != nil {
@@ -109,6 +128,7 @@ func (r *Runner) Run(ctx context.Context) (err error) {
 			return re.MatchString(ev.String())
 		})
 	}
+	debugf("pipeline: encoder=%T writers=%d regex-filter=%v", enc, len(writers), r.Cfg.GetFilter() != nil)
 
 	if err := probe.Start(runCtx); err != nil {
 		return err
@@ -132,6 +152,13 @@ func (r *Runner) Run(ctx context.Context) (err error) {
 		probe.Name(), processed, dropped)
 	for _, sc := range dispatcher.TopSources(3) {
 		fmt.Fprintf(logw, "    %6d  %s\n", sc.Count, sc.Source)
+	}
+	// The normal summary truncates sources to the top three. --debug lists
+	// every source so a run with many short-lived processes is diagnosable.
+	if debug {
+		for _, sc := range dispatcher.TopSources(0) {
+			fmt.Fprintf(logw, "[debug] source: %6d  %s\n", sc.Count, sc.Source)
+		}
 	}
 	return nil
 }
