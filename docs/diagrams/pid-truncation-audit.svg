@@ -1,0 +1,60 @@
+<svg width="100%" viewBox="0 0 680 430" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>One flag, two wrong answers: the --pid truncation</title>
+<desc>Discovery diagram. The --pid flag is a uint64, but the kernel filter_cfg map stores a u32. --pid 4294967296 is cast down to 0, which the kernel reads as any process (captures everything) while the mock compares the full uint64 and matches nothing. Same flag, opposite silent failures.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="430" fill="#ffffff"/>
+<text class="head" x="28" y="26">Found by asking: what width does each filter surface store?</text>
+<text class="note" x="28" y="44">The flag is uint64. The kernel filter map is u32. The cast between them wrapped silently.</text>
+<g class="c-gray">
+  <rect class="nb" x="200" y="58" width="280" height="42" rx="6"/>
+  <text class="nt" x="212" y="76">--pid 4294967296 (2^32)</text>
+  <text class="ns" x="212" y="91">uint64, accepted by config.Validate before 0.14.28</text>
+</g>
+<line class="arr" x1="300" y1="100" x2="180" y2="128"/>
+<line class="arr" x1="380" y1="100" x2="500" y2="128"/>
+<g class="c-red">
+  <rect class="nb" x="28" y="130" width="296" height="132" rx="6"/>
+  <text class="nt" x="40" y="150">kernel path: ebpfutil.ApplyProcessFilter</text>
+  <text class="ns" x="40" y="166">Pid: uint32(pid) -&gt; 0x0000_0000</text>
+  <text class="ns" x="40" y="182">skip_event: f-&gt;pid != 0 -&gt; false</text>
+  <text class="ns" x="40" y="198">kernel reads pid 0 as ANY PROCESS</text>
+  <text class="ns" x="40" y="214">captures everything, no error</text>
+</g>
+<g class="c-amber">
+  <rect class="nb" x="356" y="130" width="296" height="132" rx="6"/>
+  <text class="nt" x="368" y="150">mock path: facade.MatchProcess</text>
+  <text class="ns" x="368" y="166">uint64(pid) != wantPID -&gt; true</text>
+  <text class="ns" x="368" y="182">matches nothing</text>
+  <text class="ns" x="368" y="198">zero events, no error</text>
+  <text class="ns" x="368" y="214">same flag, opposite failure</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="28" y="282" width="624" height="68" rx="6"/>
+  <text class="nt" x="42" y="302">One root cause, two symptoms</text>
+  <text class="ns" x="42" y="319">The value is narrowed (u64 -&gt; u32) after validation, at a surface that had no guard.</text>
+</g>
+<text class="note" x="28" y="368">Method: grepped every uint64 -&gt; uint32 cast on the config path, then replayed 2^32 through both paths.</text>
+<text class="note" x="28" y="385">Worst case is not an error: 2^32 becomes 0, the kernel sentinel that disables filtering entirely.</text>
+</svg>

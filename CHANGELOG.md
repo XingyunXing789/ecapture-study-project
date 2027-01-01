@@ -3,6 +3,38 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.28
+
+### Fixed
+- `--pid` above 4294967295 wrapped silently. The flag is parsed as `uint64`,
+  but `ebpfutil.ApplyProcessFilter` stores it in the kernel's u32
+  `filter_cfg` field: `--pid 4294967296` became `0`, which the kernel reads
+  as "any process" (filter silently off), while the mock side
+  (`facade.MatchProcess`, full 64-bit compare) matched nothing - the same
+  flag produced opposite failures on the two surfaces. `config.Validate` now
+  rejects pids above `math.MaxUint32` before a probe is constructed or
+  `--output-file` is opened; `ApplyProcessFilter` re-checks the range as
+  defense in depth.
+- `hello` accepted `--pid`/`--comm` (`addOutputFlags` registers both on every
+  probe command) but its `Configure` was a no-op, so `hello --pid 123` traced
+  every execve on the system. hello's eBPF object has no `filter_cfg` map, so
+  a new platform-neutral `peerFilter` applies the shared
+  `facade.MatchProcess` rule in userspace, between parsing the ringbuf record
+  and sending on `Events()`. Applying a configuration without a process
+  selection now clears a previously stored selection instead of keeping it.
+
+### Changed
+- Tests: `TestValidateRejectsPidAboveUint32`,
+  `TestValidateAcceptsPidAtUint32Boundary`,
+  `TestPeerFilterSetReadsProcessSelection`,
+  `TestPeerFilterMatchesProcessRule`. Seven mutation checks (removed range
+  check, boundary off-by-one, filter accepts all, ignores comm, ignores pid,
+  stale selection kept, selection never recorded) each fail a test.
+- Six new SVG diagram pairs under `docs/diagrams/` (English here, Chinese on
+  the Gitee mirror): `pid-truncation-audit`, `pid-guard-boundary`,
+  `hello-silent-flags`, `hello-userspace-filter`, `filter-surface-parity`,
+  `seam-audit-map`.
+
 ## 0.14.27
 
 ### Fixed

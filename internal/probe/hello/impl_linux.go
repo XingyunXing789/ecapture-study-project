@@ -36,6 +36,10 @@ var stdErr = os.Stderr
 type kernelImpl struct {
 	run facade.RunState
 
+	// filter is the --pid/--comm selection applied to each event in
+	// userspace, since the hello eBPF object has no filter_cfg map.
+	filter peerFilter
+
 	mu     sync.Mutex
 	tpLink link.Link
 	coll   *ebpf.Collection
@@ -44,9 +48,13 @@ type kernelImpl struct {
 
 func newImpl() facade.Impl { return &kernelImpl{} }
 
-// Configure accepts the validated configuration. hello has no process filter
-// to apply yet; the facade has already rejected a nil configuration.
-func (k *kernelImpl) Configure(domain.Configuration) {}
+// Configure records the --pid/--comm selection. hello's eBPF object carries no
+// filter_cfg map, so the kernel cannot drop events for us; readLoop applies
+// the shared process rule (facade.MatchProcess) before emitting an event.
+// Before this, hello accepted --pid/--comm and silently ignored both.
+func (k *kernelImpl) Configure(cfg domain.Configuration) {
+	k.filter.set(cfg)
+}
 
 // Start loads and attaches the eBPF objects, then spawns the reader. All
 // fallible work happens before runState.begin: a Start that fails here
@@ -121,6 +129,10 @@ func (k *kernelImpl) readLoop(ctx context.Context, ch chan<- domain.Event, rd *r
 			at:   time.Now(),
 			pid:  binary.LittleEndian.Uint32(rec.RawSample[0:4]),
 			comm: strings.TrimRight(string(rec.RawSample[4:68]), "\x00"),
+		}
+		// The kernel object has no filter_cfg map: apply --pid/--comm here.
+		if !k.filter.matches(ev.pid, ev.comm) {
+			continue
 		}
 		select {
 		case ch <- ev:

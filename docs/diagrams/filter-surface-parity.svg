@@ -1,0 +1,67 @@
+<svg width="100%" viewBox="0 0 680 430" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>One rule, three surfaces: kernel, mocks and hello all agree</title>
+<desc>Architecture diagram. The process rule (exact pid when non-zero, comm prefix when set, AND when both) lives in facade.MatchProcess and is mirrored by the kernel skip_event loop. After 0.14.28 the hello userspace filter delegates to the same function, and config.Validate normalizes both fields before any surface sees them.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="430" fill="#ffffff"/>
+<text class="head" x="28" y="26">The process filter: one rule, three execution surfaces</text>
+<text class="note" x="28" y="44">All three compare the same two fields with the same semantics; Validate narrows the inputs first.</text>
+<g class="c-blue">
+  <rect class="nb" x="28" y="62" width="170" height="74" rx="6"/>
+  <text class="nt" x="38" y="80">kernel skip_event</text>
+  <text class="ns" x="38" y="96">u32 pid, comm[16]</text>
+  <text class="ns" x="38" y="112">C loop in kern/*.c</text>
+</g>
+<g class="c-green">
+  <rect class="nb" x="210" y="62" width="260" height="74" rx="6"/>
+  <text class="nt" x="222" y="80">The rule: facade.MatchProcess</text>
+  <text class="ns" x="222" y="96">pid != 0 -&gt; exact pid match</text>
+  <text class="ns" x="222" y="112">comm set -&gt; prefix match</text>
+  <text class="ns" x="222" y="128">both set -&gt; AND</text>
+</g>
+<g class="c-blue">
+  <rect class="nb" x="482" y="62" width="170" height="74" rx="6"/>
+  <text class="nt" x="492" y="80">mock: MatchProcess</text>
+  <text class="ns" x="492" y="96">uint64 pid compare</text>
+  <text class="ns" x="492" y="112">strings.HasPrefix</text>
+</g>
+<line class="arr" x1="198" y1="99" x2="208" y2="99"/>
+<line class="arr" x1="482" y1="99" x2="472" y2="99"/>
+<g class="c-blue">
+  <rect class="nb" x="210" y="176" width="260" height="74" rx="6"/>
+  <text class="nt" x="222" y="194">hello: peerFilter (userspace)</text>
+  <text class="ns" x="222" y="210">set() on Configure</text>
+  <text class="ns" x="222" y="226">matches() before each send</text>
+</g>
+<line class="arr" x1="340" y1="176" x2="340" y2="138"/>
+<g class="c-gray">
+  <rect class="nb" x="28" y="268" width="624" height="92" rx="6"/>
+  <text class="nt" x="42" y="286">The boundary contract that keeps the three in agreement</text>
+  <text class="ns" x="42" y="302">config.Validate (runs first): pid &lt;= 2^32-1, comm &lt;= 15 bytes</text>
+  <text class="ns" x="42" y="318">ebpfutil.ApplyProcessFilter: re-checks pid range and comm length</text>
+  <text class="ns" x="42" y="334">MatchProcess is the reference the mocks and hello share; the kernel mirrors it</text>
+</g>
+<text class="note" x="28" y="384">Each surface keeps its own data layout; only the rule is shared, so a change touches one Go function plus one C loop.</text>
+<text class="note" x="28" y="401">The wide-&gt;narrow boundary (Validate) is what makes the u32 kernel mirror safe to compare against the 64-bit flag.</text>
+</svg>

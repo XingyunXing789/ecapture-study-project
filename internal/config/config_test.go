@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 func TestValidateDefaultsOutputFormat(t *testing.T) {
 	c := &CommonConfig{}
@@ -93,6 +96,28 @@ func TestValidateClearsStaleFilterRegexpOnReuse(t *testing.T) {
 	}
 	if c.GetFilter() != nil {
 		t.Fatalf("stale filter regexp %q survived after Filter was cleared", c.GetFilter().String())
+	}
+}
+
+// The kernel filter_cfg map stores the pid as u32, so ebpfutil casts the
+// uint64 --pid down. A value above u32 wraps: --pid 4294967296 becomes 0,
+// which the kernel reads as "any process" - the filter would silently turn
+// itself off while the mock side (64-bit compare) matches nothing at all.
+// Validate must reject that range instead of letting it through.
+func TestValidateRejectsPidAboveUint32(t *testing.T) {
+	for _, pid := range []uint64{math.MaxUint32 + 1, 1 << 40} {
+		c := &CommonConfig{OutputFormat: "text", Pid: pid}
+		if err := c.Validate(); err == nil {
+			t.Fatalf("--pid %d (above u32) should be rejected", pid)
+		}
+	}
+}
+
+// The boundary itself is a legitimate pid value and must stay accepted.
+func TestValidateAcceptsPidAtUint32Boundary(t *testing.T) {
+	c := &CommonConfig{OutputFormat: "text", Pid: math.MaxUint32}
+	if err := c.Validate(); err != nil {
+		t.Fatalf("--pid %d should be valid: %v", uint64(math.MaxUint32), err)
 	}
 }
 

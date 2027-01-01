@@ -1,0 +1,68 @@
+<svg width="100%" viewBox="0 0 680 418" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Where the --pid guard lives: one boundary, two surfaces behind it</title>
+<desc>Optimization logic. config.Validate rejects pid values above math.MaxUint32 before any probe or file is created; the boundary value itself stays valid. Both surfaces behind the boundary (kernel u32 cast and mock uint64 compare) then agree.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="418" fill="#ffffff"/>
+<text class="head" x="28" y="26">The fix: reject the range once, at the boundary both surfaces share</text>
+<text class="note" x="28" y="44">config.Validate runs before a probe is constructed or --output-file is opened, so a bad pid fails fast.</text>
+<g class="c-green">
+  <rect class="nb" x="28" y="58" width="392" height="46" rx="6"/>
+  <text class="nt" x="40" y="76">accepted: 0 .. 4294967295 (u32 range)</text>
+  <text class="ns" x="40" y="91">boundary value 0xFFFF_FFFF is pinned by a test</text>
+</g>
+<g class="c-red">
+  <rect class="nb" x="420" y="58" width="232" height="46" rx="6"/>
+  <text class="nt" x="432" y="76">rejected: &gt; 4294967295</text>
+  <text class="ns" x="432" y="91">error names the 32-bit kernel field</text>
+</g>
+<g class="c-blue">
+  <rect class="nb" x="28" y="118" width="624" height="40" rx="6"/>
+  <text class="nt" x="42" y="136">CLI flag: --pid uint64 (cobra parses the full 64-bit range)</text>
+  <text class="ns" x="42" y="151">no narrowing happens here</text>
+</g>
+<line class="arr" x1="340" y1="158" x2="340" y2="174"/>
+<g class="c-green">
+  <rect class="nb" x="28" y="176" width="624" height="62" rx="6"/>
+  <text class="nt" x="42" y="194">config.Validate: the new boundary check</text>
+  <text class="ns" x="42" y="210">if c.Pid &gt; math.MaxUint32 { return fmt.Errorf(...) }</text>
+  <text class="ns" x="42" y="226">every probe validates through this path (runner + facade.Initialize)</text>
+</g>
+<line class="arr" x1="178" y1="238" x2="178" y2="254"/>
+<line class="arr" x1="502" y1="238" x2="502" y2="254"/>
+<g class="c-gray">
+  <rect class="nb" x="28" y="256" width="300" height="74" rx="6"/>
+  <text class="nt" x="40" y="274">kernel surface: ApplyProcessFilter</text>
+  <text class="ns" x="40" y="290">u32 cast is now safe</text>
+  <text class="ns" x="40" y="306">+ guard: pid &gt; MaxUint32 -&gt; error</text>
+</g>
+<g class="c-gray">
+  <rect class="nb" x="352" y="256" width="300" height="74" rx="6"/>
+  <text class="nt" x="364" y="274">mock surface: MatchProcess</text>
+  <text class="ns" x="364" y="290">uint64 compare, unchanged</text>
+  <text class="ns" x="364" y="306">both sides agree again</text>
+</g>
+<text class="note" x="28" y="356">Why both layers: config.Validate is the contract both sides share; the ebpfutil guard is defense in depth for direct callers.</text>
+<text class="note" x="28" y="373">Tests: TestValidateRejectsPidAboveUint32 + TestValidateAcceptsPidAtUint32Boundary (the edge must stay legal).</text>
+</svg>
