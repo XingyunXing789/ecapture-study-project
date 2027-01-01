@@ -1,0 +1,67 @@
+<svg width="100%" viewBox="0 0 680 452" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>hello joins the process filter: in userspace, before the event is emitted</title>
+<desc>Architecture diagram. The hello eBPF object has no filter_cfg map, so unlike the other kernel probes it cannot drop events in the kernel. The new peerFilter (facade.MatchProcess) sits between the event parse and the channel send inside readLoop.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="452" fill="#ffffff"/>
+<text class="head" x="28" y="26">Where the filter sits in hello: one check between parse and send</text>
+<text class="note" x="28" y="44">The kernel object stays untouched; the rule runs in Go, inside the existing reader loop.</text>
+<g class="c-blue">
+  <rect class="nb" x="28" y="60" width="330" height="42" rx="6"/>
+  <text class="nt" x="40" y="77">1. execve tracepoint -&gt; ringbuf</text>
+  <text class="ns" x="40" y="92">kern/hello_kern.c, embedded hello_bpf.o</text>
+</g>
+<line class="arr" x1="193" y1="102" x2="193" y2="118"/>
+<g class="c-blue">
+  <rect class="nb" x="28" y="120" width="330" height="42" rx="6"/>
+  <text class="nt" x="40" y="137">2. readLoop parses pid + comm</text>
+  <text class="ns" x="40" y="152">struct hello_event { u32 pid; char comm[64]; }</text>
+</g>
+<line class="arr" x1="193" y1="162" x2="193" y2="178"/>
+<g class="c-green">
+  <rect class="nb" x="28" y="180" width="330" height="46" rx="6"/>
+  <text class="nt" x="40" y="198">3. k.filter.matches(pid, comm)</text>
+  <text class="ns" x="40" y="213">NEW 0.14.28 - facade.MatchProcess rule</text>
+</g>
+<line class="arr" x1="193" y1="226" x2="193" y2="242"/>
+<g class="c-blue">
+  <rect class="nb" x="28" y="244" width="330" height="42" rx="6"/>
+  <text class="nt" x="40" y="261">4. ch &lt;- ev  (Events())</text>
+  <text class="ns" x="40" y="276">only matching events reach the dispatcher</text>
+</g>
+<line class="arr" x1="358" y1="203" x2="396" y2="203"/>
+<g class="c-red">
+  <rect class="nb" x="396" y="180" width="256" height="46" rx="6"/>
+  <text class="nt" x="408" y="198">no match -&gt; continue</text>
+  <text class="ns" x="408" y="213">event parsed, never emitted</text>
+</g>
+<g class="c-amber">
+  <rect class="nb" x="28" y="304" width="624" height="76" rx="6"/>
+  <text class="nt" x="42" y="322">Why userspace instead of the kernel skip_event?</text>
+  <text class="ns" x="42" y="339">hello_bpf.o has no filter_cfg map (the other five kernel objects do), and cannot be rebuilt on this machine.</text>
+  <text class="ns" x="42" y="356">Same rule as the mocks: peerFilter delegates to facade.MatchProcess, so filtering semantics stay in one place.</text>
+</g>
+<text class="note" x="28" y="398">Cost: one comparison per event in Go; events that do not match are dropped before any channel send.</text>
+<text class="note" x="28" y="415">The check needs both fields, so it sits after parsing the record and before building the event.</text>
+</svg>

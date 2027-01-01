@@ -82,7 +82,13 @@ Visual diagrams (SVG, rendered on GitHub): [layers](docs/diagrams/layers.svg) ·
 [dry-run filter audit](docs/diagrams/dry-run-filter-audit.svg) ·
 [gotls filter seam](docs/diagrams/gotls-filter-seam.svg) ·
 [process filter parity](docs/diagrams/process-filter-parity.svg) ·
-[filter guard mutations](docs/diagrams/filter-guard-mutations.svg).
+[filter guard mutations](docs/diagrams/filter-guard-mutations.svg) ·
+[pid truncation audit](docs/diagrams/pid-truncation-audit.svg) ·
+[pid guard boundary](docs/diagrams/pid-guard-boundary.svg) ·
+[hello silent flags](docs/diagrams/hello-silent-flags.svg) ·
+[hello userspace filter](docs/diagrams/hello-userspace-filter.svg) ·
+[filter surface parity](docs/diagrams/filter-surface-parity.svg) ·
+[seam audit map](docs/diagrams/seam-audit-map.svg).
 
 ## Phases
 
@@ -127,6 +133,7 @@ Beyond the original plan:
 | CSV encoder fails loudly on fields added after the header or reserved column names; dispatcher and every probe reject nil inputs at the boundary | ✅ |
 | `facade.RunState`: hello's kernel exit handshake promoted to the shared facade; all six kernel probes (bash, zsh, tls, mysql, redis, hello) now have a synchronous `Stop` (unblocks parked `ringbuf.Read`), a closed `Events()` channel and a race-free `IsRunning` | ✅ |
 | Single `CommonConfig` source of truth at the CLI boundary: `gotls --dry-run` shares `probeCfg.DryRun` so YAML `dry-run: true` works for every probe command, guarded by flag-binding and end-to-end tests | ✅ |
+| Parameter seams guarded: `--pid` above `2^32-1` rejected in `config.Validate` (no silent u32 wrap); `hello` honors `--pid`/`--comm` through a userspace `peerFilter` using the same `facade.MatchProcess` rule as the mocks | ✅ |
 
 ## Usage
 

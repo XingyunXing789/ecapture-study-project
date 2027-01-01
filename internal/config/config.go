@@ -3,6 +3,7 @@ package config
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 )
 
@@ -63,6 +64,15 @@ func (c *CommonConfig) Validate() error {
 	// Process name must fit the kernel's TASK_COMM_LEN (16 bytes incl. NUL).
 	if len(c.Comm) > 15 {
 		return fmt.Errorf("invalid --comm %q: must be at most 15 characters", c.Comm)
+	}
+
+	// The kernel filter_cfg map stores the pid as a u32, and ebpfutil casts
+	// the uint64 --pid down to it. A larger value would wrap: 4294967296
+	// becomes 0, which the kernel reads as "any process" (filter silently
+	// off), while the mock side compares the full uint64 and matches nothing.
+	// Reject the range at the boundary both sides share.
+	if c.Pid > math.MaxUint32 {
+		return fmt.Errorf("invalid --pid %d: must be at most %d (the kernel filter stores a 32-bit pid)", c.Pid, uint64(math.MaxUint32))
 	}
 	return nil
 }

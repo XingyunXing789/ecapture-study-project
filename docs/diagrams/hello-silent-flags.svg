@@ -1,0 +1,99 @@
+<svg width="100%" viewBox="0 0 680 462" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Seven probes, two flags: where hello quietly ignored --pid and --comm</title>
+<desc>Discovery table. addOutputFlags registers --pid and --comm on every probe command, but the six mock-capable probes read them while hello Configure was an empty method, so the flags were accepted and silently ignored. After 0.14.28 hello applies the same rule in userspace.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="462" fill="#ffffff"/>
+<text class="head" x="28" y="26">Found by asking: does every probe read the flags its command advertises?</text>
+<text class="note" x="28" y="44">addOutputFlags gives --pid/--comm to all seven commands. Only six impls ever read them.</text>
+<text class="th" x="36" y="76">probe</text>
+<text class="th" x="122" y="76">--pid honored?</text>
+<text class="th" x="212" y="76">--comm honored?</text>
+<text class="th" x="302" y="76">where the rule runs</text>
+<g class="c-gray"><rect class="nb" x="28" y="86" width="624" height="26" rx="4"/></g>
+<text class="cell" x="36" y="103">bash</text>
+<g class="c-green"><rect class="nb" x="117" y="90" width="84" height="18" rx="3"/></g>
+<text class="cell" x="124" y="103">yes</text>
+<g class="c-green"><rect class="nb" x="207" y="90" width="84" height="18" rx="3"/></g>
+<text class="cell" x="214" y="103">yes</text>
+<text class="cell" x="302" y="103">kernel skip_event via filter_cfg map</text>
+<g class="c-gray"><rect class="nb" x="28" y="114" width="624" height="26" rx="4"/></g>
+<text class="cell" x="36" y="131">zsh</text>
+<g class="c-green"><rect class="nb" x="117" y="118" width="84" height="18" rx="3"/></g>
+<text class="cell" x="124" y="131">yes</text>
+<g class="c-green"><rect class="nb" x="207" y="118" width="84" height="18" rx="3"/></g>
+<text class="cell" x="214" y="131">yes</text>
+<text class="cell" x="302" y="131">kernel skip_event via filter_cfg map</text>
+<g class="c-gray"><rect class="nb" x="28" y="142" width="624" height="26" rx="4"/></g>
+<text class="cell" x="36" y="159">tls</text>
+<g class="c-green"><rect class="nb" x="117" y="146" width="84" height="18" rx="3"/></g>
+<text class="cell" x="124" y="159">yes</text>
+<g class="c-green"><rect class="nb" x="207" y="146" width="84" height="18" rx="3"/></g>
+<text class="cell" x="214" y="159">yes</text>
+<text class="cell" x="302" y="159">kernel skip_event via filter_cfg map</text>
+<g class="c-gray"><rect class="nb" x="28" y="170" width="624" height="26" rx="4"/></g>
+<text class="cell" x="36" y="187">mysql</text>
+<g class="c-green"><rect class="nb" x="117" y="174" width="84" height="18" rx="3"/></g>
+<text class="cell" x="124" y="187">yes</text>
+<g class="c-green"><rect class="nb" x="207" y="174" width="84" height="18" rx="3"/></g>
+<text class="cell" x="214" y="187">yes</text>
+<text class="cell" x="302" y="187">kernel skip_event via filter_cfg map</text>
+<g class="c-gray"><rect class="nb" x="28" y="198" width="624" height="26" rx="4"/></g>
+<text class="cell" x="36" y="215">redis</text>
+<g class="c-green"><rect class="nb" x="117" y="202" width="84" height="18" rx="3"/></g>
+<text class="cell" x="124" y="215">yes</text>
+<g class="c-green"><rect class="nb" x="207" y="202" width="84" height="18" rx="3"/></g>
+<text class="cell" x="214" y="215">yes</text>
+<text class="cell" x="302" y="215">kernel skip_event via filter_cfg map</text>
+<g class="c-gray"><rect class="nb" x="28" y="226" width="624" height="26" rx="4"/></g>
+<text class="cell" x="36" y="243">gotls</text>
+<g class="c-green"><rect class="nb" x="117" y="230" width="84" height="18" rx="3"/></g>
+<text class="cell" x="124" y="243">yes</text>
+<g class="c-green"><rect class="nb" x="207" y="230" width="84" height="18" rx="3"/></g>
+<text class="cell" x="214" y="243">yes</text>
+<text class="cell" x="302" y="243">mock: facade.MatchProcess</text>
+<g class="c-red"><rect class="nb" x="28" y="254" width="624" height="26" rx="4"/></g>
+<text class="cell" x="36" y="271">hello</text>
+<g class="c-red"><rect class="nb" x="117" y="258" width="84" height="18" rx="3"/></g>
+<text class="cell" x="124" y="271">ignored</text>
+<g class="c-red"><rect class="nb" x="207" y="258" width="84" height="18" rx="3"/></g>
+<text class="cell" x="214" y="271">ignored</text>
+<text class="cell" x="302" y="271">Configure() was a no-op; readLoop sent all</text>
+<g class="c-red">
+  <rect class="nb" x="28" y="300" width="300" height="80" rx="6"/>
+  <text class="nt" x="40" y="318">before 0.14.28 - empty Configure</text>
+</g>
+<text class="mono" x="40" y="336">func (k *kernelImpl) Configure(</text>
+<text class="mono" x="40" y="351">        domain.Configuration) {}</text>
+<g class="c-green">
+  <rect class="nb" x="352" y="300" width="300" height="80" rx="6"/>
+  <text class="nt" x="364" y="318">after - Configure stores, readLoop drops</text>
+</g>
+<text class="mono" x="364" y="336">k.filter.set(cfg)        // Configure</text>
+<text class="mono" x="364" y="351">if !k.filter.matches(pid,</text>
+<text class="mono" x="364" y="366">        comm) { continue }</text>
+<text class="note" x="28" y="402">A flag the CLI accepts but the probe never reads is a silent no-op: the user believes the filter is on.</text>
+<text class="note" x="28" y="419">The fix reuses facade.MatchProcess, the rule the mocks already implement (exact pid, comm prefix).</text>
+<text class="note" x="28" y="436">Tests pin the filter rule and the stored selection on every OS; the Linux call site compiles under GOOS=linux.</text>
+</svg>

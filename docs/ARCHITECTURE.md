@@ -63,6 +63,12 @@ no rendering toolchain required:
 | [gotls-filter-seam.svg](diagrams/gotls-filter-seam.svg) | Before/after: an empty `Configure` and `nil` match predicate versus reading `processFilter` and delegating to `facade.MatchProcess` |
 | [process-filter-parity.svg](diagrams/process-filter-parity.svg) | Architecture idea: one `--pid`/`--comm` invariant with two upstream execution surfaces (kernel `skip_event` and mock `MatchProcess`) |
 | [filter-guard-mutations.svg](diagrams/filter-guard-mutations.svg) | Four injected regressions proving the cross-probe filter guard catches missing storage, missing predicate, and either predicate clause |
+| [pid-truncation-audit.svg](diagrams/pid-truncation-audit.svg) | How the 0.14.28 width defect was found: `--pid 4294967296` becomes `0` in the kernel's u32 filter map ("any process") while the mock compares the full uint64 and matches nothing |
+| [pid-guard-boundary.svg](diagrams/pid-guard-boundary.svg) | Optimization logic: `config.Validate` rejects pids above `math.MaxUint32` once, at the boundary both surfaces share; `ApplyProcessFilter` re-checks as defense in depth |
+| [hello-silent-flags.svg](diagrams/hello-silent-flags.svg) | How the 0.14.28 ownership defect was found: seven probe commands advertise `--pid`/`--comm`, six impls read them, `hello`'s `Configure` was a no-op |
+| [hello-userspace-filter.svg](diagrams/hello-userspace-filter.svg) | Architecture: `hello` has no `filter_cfg` map, so its `peerFilter` runs in userspace between parsing the record and sending on `Events()` |
+| [filter-surface-parity.svg](diagrams/filter-surface-parity.svg) | Architecture idea: one process rule, three execution surfaces (kernel `skip_event`, mock `MatchProcess`, hello `peerFilter`), with `Validate` as the shared boundary contract |
+| [seam-audit-map.svg](diagrams/seam-audit-map.svg) | The two 0.14.28 defects as two seams (width and ownership) and the rule they share: every narrowing and every hand-off needs one owner that checks the contract |
 
 ## The problem this architecture solves
 
@@ -442,6 +448,31 @@ comm-mismatch case and an unfiltered control against all six mocks; four
 mutation checks verify it catches missing storage, a missing predicate, and
 either predicate clause
 ([filter-guard-mutations.svg](diagrams/filter-guard-mutations.svg)).
+
+0.14.28 asked two more questions of the same parameter. **Width:** the flag
+is a `uint64`, the kernel `filter_cfg` field is a `u32`, and a value above
+`2^32-1` wrapped on the cast (`4294967296` became `0`, the kernel's "any
+process" sentinel, silently disabling the filter, while the mocks matched
+nothing)
+([pid-truncation-audit.svg](diagrams/pid-truncation-audit.svg)).
+`config.Validate` now rejects that range at the one boundary every surface
+sits behind, and `ebpfutil.ApplyProcessFilter` re-checks it as defense in
+depth ([pid-guard-boundary.svg](diagrams/pid-guard-boundary.svg)).
+**Ownership:** `addOutputFlags` registers `--pid`/`--comm` on all seven probe
+commands, but `hello`'s `Configure` was empty, so the flags were accepted and
+silently ignored
+([hello-silent-flags.svg](diagrams/hello-silent-flags.svg)). hello's eBPF
+object has no `filter_cfg` map, so a platform-neutral `peerFilter` applies
+the shared `facade.MatchProcess` rule in userspace, after parsing the ringbuf
+record and before sending on `Events()`
+([hello-userspace-filter.svg](diagrams/hello-userspace-filter.svg)). There is
+now one rule with three execution surfaces - kernel `skip_event`, mock
+`MatchProcess`, hello `peerFilter` - and `Validate` narrows both fields
+before any of them sees a value
+([filter-surface-parity.svg](diagrams/filter-surface-parity.svg)). Both
+defects were seams between two representations of one parameter, width and
+ownership, and both are covered by the same rule
+([seam-audit-map.svg](diagrams/seam-audit-map.svg)).
 
 ### Encoders and constructors keep their contracts
 
