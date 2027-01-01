@@ -1,0 +1,65 @@
+<svg width="100%" viewBox="0 0 680 420" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Architecture idea: CommonConfig is the single source of truth at the CLI boundary</title>
+<desc>Three input sources (explicit cobra flags, YAML overrides, built-in defaults) converge into one CommonConfig owned by cli/cmd. PersistentPreRunE reconciles them once, and all probe handlers read that same object. The design rule is one holder per config field, enforced by flag-binding tests.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11.5px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9.5px; fill: var(--node-text-sub); }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="420" fill="#ffffff"/>
+<text class="head" x="28" y="26">One config holder per field — the CLI boundary as a single source of truth</text>
+<text class="note" x="28" y="44">Every probe command is an adapter over one struct; adding a command never adds a second configuration store.</text>
+
+<g class="c-blue"><rect class="nb" x="28" y="64" width="190" height="50" rx="7"/>
+  <text class="nt" x="123" y="84" text-anchor="middle">explicit CLI flags</text>
+  <text class="ns" x="123" y="101" text-anchor="middle">highest priority · Changed == true</text>
+</g>
+<g class="c-teal"><rect class="nb" x="245" y="64" width="190" height="50" rx="7"/>
+  <text class="nt" x="340" y="84" text-anchor="middle">YAML overrides</text>
+  <text class="ns" x="340" y="101" text-anchor="middle">pointer != nil means "present"</text>
+</g>
+<g class="c-gray"><rect class="nb" x="462" y="64" width="190" height="50" rx="7"/>
+  <text class="nt" x="557" y="84" text-anchor="middle">registered defaults</text>
+  <text class="ns" x="557" y="101" text-anchor="middle">BoolVar / StringVar / IntVar ...</text>
+</g>
+
+<line class="arr" x1="123" y1="114" x2="250" y2="156"/>
+<line class="arr" x1="340" y1="114" x2="340" y2="156"/>
+<line class="arr" x1="557" y1="114" x2="430" y2="156"/>
+
+<g class="c-amber"><rect class="nb" x="140" y="160" width="400" height="56" rx="8"/>
+  <text class="nt" x="340" y="180" text-anchor="middle">PersistentPreRunE → loadConfigFile → config.File.Apply</text>
+  <text class="ns" x="340" y="200" text-anchor="middle">pick(name, present) = present &amp;&amp; !cmd.Flags().Lookup(name).Changed</text>
+</g>
+<line class="arr" x1="340" y1="216" x2="340" y2="246"/>
+
+<g class="c-teal"><rect class="nb" x="180" y="250" width="320" height="54" rx="8"/>
+  <text class="mono" x="340" y="270" text-anchor="middle">var probeCfg config.CommonConfig</text>
+  <text class="ns" x="340" y="290" text-anchor="middle">the one object validated and handed to runtime.Runner</text>
+</g>
+
+<line class="arr" x1="240" y1="304" x2="150" y2="336"/>
+<line class="arr" x1="440" y1="304" x2="530" y2="336"/>
+<g class="c-blue"><rect class="nb" x="28" y="340" width="240" height="48" rx="7"/>
+  <text class="nt" x="148" y="359" text-anchor="middle">runBash / runZsh / ... / runGoTLS</text>
+  <text class="ns" x="148" y="377" text-anchor="middle">branch on probeCfg.DryRun</text>
+</g>
+<g class="c-gray"><rect class="nb" x="412" y="340" width="240" height="48" rx="7"/>
+  <text class="nt" x="532" y="359" text-anchor="middle">runProbe → runtime.Runner</text>
+  <text class="ns" x="532" y="377" text-anchor="middle">Validate() → CreateProbe → Run</text>
+</g>
+</svg>

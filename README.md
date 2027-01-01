@@ -74,7 +74,11 @@ Visual diagrams (SVG, rendered on GitHub): [layers](docs/diagrams/layers.svg) ·
 [runstate promotion](docs/diagrams/runstate-promotion.svg) ·
 [kernel stop sequence](docs/diagrams/kernel-stop-sequence.svg) ·
 [rollback leak](docs/diagrams/rollback-leak.svg) ·
-[one handshake six probes](docs/diagrams/one-handshake-six-probes.svg).
+[one handshake six probes](docs/diagrams/one-handshake-six-probes.svg) ·
+[dry-run binding audit](docs/diagrams/dry-run-binding-audit.svg) ·
+[dry-run config seam](docs/diagrams/dry-run-config-seam.svg) ·
+[single config source of truth](docs/diagrams/single-config-source-of-truth.svg) ·
+[config precedence guard](docs/diagrams/config-precedence-guard.svg).
 
 ## Phases
 
@@ -118,6 +122,7 @@ Beyond the original plan:
 | Facade owns cancellation: `Stop` and re-`Initialize` reach the Impl run context; `gotls` migrated onto the facade (six probes, one lifecycle) | ✅ |
 | CSV encoder fails loudly on fields added after the header or reserved column names; dispatcher and every probe reject nil inputs at the boundary | ✅ |
 | `facade.RunState`: hello's kernel exit handshake promoted to the shared facade; all six kernel probes (bash, zsh, tls, mysql, redis, hello) now have a synchronous `Stop` (unblocks parked `ringbuf.Read`), a closed `Events()` channel and a race-free `IsRunning` | ✅ |
+| Single `CommonConfig` source of truth at the CLI boundary: `gotls --dry-run` shares `probeCfg.DryRun` so YAML `dry-run: true` works for every probe command, guarded by flag-binding and end-to-end tests | ✅ |
 
 ## Usage
 

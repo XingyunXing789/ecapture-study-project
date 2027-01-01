@@ -19,17 +19,18 @@ var gotlsCmd = &cobra.Command{
 	RunE:  runGoTLS,
 }
 
-var gotlsDryRun bool
-
 func init() {
 	rootCmd.AddCommand(gotlsCmd)
-	gotlsCmd.Flags().BoolVar(&gotlsDryRun, "dry-run", false,
+	// Bind to the shared probeCfg, like every other probe command. A private
+	// flag variable broke the flag > config file > default precedence: YAML
+	// `dry-run: true` updated probeCfg.DryRun while runGoTLS still read false.
+	gotlsCmd.Flags().BoolVar(&probeCfg.DryRun, "dry-run", false,
 		"run the mock probe (no eBPF required; the only mode in Phase 2)")
 	addOutputFlags(gotlsCmd)
 }
 
 func runGoTLS(cmd *cobra.Command, args []string) error {
-	if !gotlsDryRun {
+	if !probeCfg.DryRun {
 		return fmt.Errorf("real eBPF capture is not implemented yet (Phase 5); use --dry-run")
 	}
 	return runProbe(cmd, factory.ProbeTypeGoTLS)

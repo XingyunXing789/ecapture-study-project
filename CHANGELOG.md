@@ -3,6 +3,27 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.26
+
+### Fixed
+- `gotls` bound its `--dry-run` flag to a private `gotlsDryRun` global instead of
+  the shared `probeCfg.CommonConfig` that every other probe command uses. As a
+  result `dry-run: true` in a YAML config file (applied by `PersistentPreRunE`
+  into `probeCfg.DryRun`) never reached `runGoTLS`, which rejected the run with
+  "real eBPF capture is not implemented yet (Phase 5); use --dry-run". `gotls`
+  now binds `--dry-run` to `&probeCfg.DryRun` and reads the same field, so the
+  flag > config file > default precedence holds uniformly across all commands.
+
+### Changed
+- Added `cli/cmd/config_test.go` with three regression tests: a flag-binding
+  seam check across every probe command, a YAML `dry-run: true` check on
+  `loadConfigFile` for all seven commands, and an end-to-end `runGoTLS` check.
+  Mutation checks verify that reintroducing a private flag variable, skipping
+  `File.Apply` for `gotls`, or reading an unwritten bool fails the guards.
+- Documented the single-config-source-of-truth contract in
+  `docs/ARCHITECTURE.md` and added four new SVG diagrams under
+  `docs/diagrams/`.
+
 ## 0.14.25
 
 ### Fixed

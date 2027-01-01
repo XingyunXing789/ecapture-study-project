@@ -55,6 +55,10 @@ no rendering toolchain required:
 | [kernel-stop-sequence.svg](diagrams/kernel-stop-sequence.svg) | The shared kernel stop sequence: `Stop` cancels, the unblock hook closes the reader, `done` closes last - when it returns, the reader is gone and `Events()` is closed |
 | [rollback-leak.svg](diagrams/rollback-leak.svg) | `Start` failure ladders in the kernel probes: the `ringbuf.NewReader` rollback closed the collection but left attached uprobe links behind; now every rung releases what that rung attached |
 | [one-handshake-six-probes.svg](diagrams/one-handshake-six-probes.svg) | Before/after: six kernel probes each with their own cancel-only `Stop` and raced `running` bool, versus one mutex-guarded `facade.RunState` |
+| [dry-run-binding-audit.svg](diagrams/dry-run-binding-audit.svg) | How the 0.14.26 gap was found: tracing `--dry-run` from cobra registration through `File.Apply` to each command's run handler |
+| [dry-run-config-seam.svg](diagrams/dry-run-config-seam.svg) | Before/after: gotls's private `gotlsDryRun` versus one shared `probeCfg.DryRun` write target |
+| [single-config-source-of-truth.svg](diagrams/single-config-source-of-truth.svg) | Architecture idea: one `CommonConfig` at the CLI boundary where flags, YAML and defaults converge |
+| [config-precedence-guard.svg](diagrams/config-precedence-guard.svg) | Three executable tests and their mutation checks that lock the flag > file > default seam |
 
 ## The problem this architecture solves
 
@@ -211,7 +215,8 @@ closes `Events()` and clears its `IsRunning` state on every exit path. Otherwise
 an abandoned full channel would strand the producer goroutine after the
 dispatcher has already stopped reading. A generator that owns `Events()` is
 single-use: `Start` rejects a second call so `close(Events())` cannot happen
-twice. Since 0.14.23 the stop/close side of that contract is enforced too:/n`Stop` cancels the run context and waits until the generator goroutine has
+twice. Since 0.14.23 the stop/close side of that contract is enforced too:
+`Stop` cancels the run context and waits until the generator goroutine has
 exited, and `Close` stops a running probe before releasing its `Impl`
 ([stop-handshake.svg](diagrams/stop-handshake.svg),
 [close-stops-run.svg](diagrams/close-stops-run.svg)). Across **every** registered probe, `Start` rejects an uninitialized
@@ -258,6 +263,21 @@ runtime, and it has to hold three properties (see
    rejects a second YAML document (previously ignored, dropping half of the
    file), and treats an empty or comment-only file as "no overrides" instead of
    surfacing a raw `EOF`.
+
+A fourth rule follows from that pipeline: **one holder per configuration
+field** ([single-config-source-of-truth.svg](diagrams/single-config-source-of-truth.svg)).
+`cli/cmd` owns a single `probeCfg config.CommonConfig`; cobra flags bind
+directly into it, `PersistentPreRunE` applies YAML overrides into it, and every
+command's run handler plus `runtime.Runner` read that same object. `gotls` once
+bound `--dry-run` to a private `gotlsDryRun` global, so `dry-run: true` in a
+config file updated `probeCfg.DryRun` while `runGoTLS` still read `false` and
+rejected the run
+([dry-run-binding-audit.svg](diagrams/dry-run-binding-audit.svg),
+[dry-run-config-seam.svg](diagrams/dry-run-config-seam.svg)). Binding all
+commands to the shared struct removes the second source of truth entirely;
+`cli/cmd/config_test.go` enforces the seam on every command and checks the
+end-to-end decision
+([config-precedence-guard.svg](diagrams/config-precedence-guard.svg)).
 
 The same "no silent failure" rule applies to the library boundary of
 `runtime.Runner` ([runner-boundary.svg](diagrams/runner-boundary.svg)): `Cfg`

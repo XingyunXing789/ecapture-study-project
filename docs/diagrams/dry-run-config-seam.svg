@@ -1,0 +1,89 @@
+<svg width="100%" viewBox="0 0 680 410" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Before and after: closing the second config holder in gotls</title>
+<desc>Before 0.14.26 gotls bound --dry-run to a private gotlsDryRun variable while PersistentPreRunE applied YAML overrides into probeCfg.DryRun, so the two write targets diverged. After the fix every probe command binds to the single shared probeCfg, so flags, YAML and defaults all converge on one value.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9.5px; fill: var(--node-text-sub); }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #cf222e; stroke-width: 1.2; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="410" fill="#ffffff"/>
+<text class="head" x="28" y="26">Before / after: one write target for every config source</text>
+
+<g class="c-red"><rect class="nb" x="28" y="48" width="300" height="26" rx="6"/>
+  <text class="nt" x="40" y="66">before 0.14.26 · two split holders</text>
+</g>
+<g class="c-teal"><rect class="nb" x="352" y="48" width="300" height="26" rx="6"/>
+  <text class="nt" x="364" y="66">after · one shared CommonConfig</text>
+</g>
+
+<!-- BEFORE -->
+<g class="c-blue"><rect class="nb" x="28" y="90" width="140" height="44" rx="6"/>
+  <text class="nt" x="98" y="108" text-anchor="middle">--dry-run flag</text>
+  <text class="ns" x="98" y="124" text-anchor="middle">gotlsCmd only</text>
+</g>
+<g class="c-blue"><rect class="nb" x="188" y="90" width="140" height="44" rx="6"/>
+  <text class="nt" x="258" y="108" text-anchor="middle">YAML -c file</text>
+  <text class="ns" x="258" y="124" text-anchor="middle">all commands</text>
+</g>
+<line class="arr" x1="98" y1="134" x2="98" y2="164"/>
+<line class="arr" x1="258" y1="134" x2="258" y2="164"/>
+<g class="c-red"><rect class="nb" x="28" y="168" width="140" height="44" rx="6"/>
+  <text class="mono" x="98" y="186" text-anchor="middle">gotlsDryRun</text>
+  <text class="ns" x="98" y="202" text-anchor="middle">private global</text>
+</g>
+<g class="c-gray"><rect class="nb" x="188" y="168" width="140" height="44" rx="6"/>
+  <text class="mono" x="258" y="186" text-anchor="middle">probeCfg.DryRun</text>
+  <text class="ns" x="258" y="202" text-anchor="middle">shared global</text>
+</g>
+<line class="arr" x1="98" y1="212" x2="98" y2="244"/>
+<line class="arr" x1="258" y1="212" x2="258" y2="244"/>
+<g class="c-red"><rect class="nb" x="28" y="248" width="300" height="40" rx="6"/>
+  <text class="nt" x="178" y="268" text-anchor="middle">runGoTLS reads gotlsDryRun == false</text>
+  <text class="ns" x="178" y="282" text-anchor="middle">YAML override never reaches the decision</text>
+</g>
+<line class="arrd" x1="328" y1="190" x2="240" y2="190"/>
+<text class="ns" x="282" y="183" text-anchor="middle">diverged</text>
+
+<!-- AFTER -->
+<g class="c-blue"><rect class="nb" x="352" y="90" width="140" height="44" rx="6"/>
+  <text class="nt" x="422" y="108" text-anchor="middle">--dry-run flag</text>
+  <text class="ns" x="422" y="124" text-anchor="middle">all 6 mock probes</text>
+</g>
+<g class="c-blue"><rect class="nb" x="512" y="90" width="140" height="44" rx="6"/>
+  <text class="nt" x="582" y="108" text-anchor="middle">YAML -c file</text>
+  <text class="ns" x="582" y="124" text-anchor="middle">all commands</text>
+</g>
+<line class="arr" x1="422" y1="134" x2="422" y2="164"/>
+<line class="arr" x1="582" y1="134" x2="582" y2="164"/>
+<g class="c-teal"><rect class="nb" x="352" y="168" width="300" height="44" rx="6"/>
+  <text class="mono" x="502" y="186" text-anchor="middle">probeCfg.DryRun (CommonConfig)</text>
+  <text class="ns" x="502" y="202" text-anchor="middle">one write target; explicit flag wins via Changed</text>
+</g>
+<line class="arr" x1="502" y1="212" x2="502" y2="244"/>
+<g class="c-teal"><rect class="nb" x="352" y="248" width="300" height="40" rx="6"/>
+  <text class="nt" x="502" y="268" text-anchor="middle">runGoTLS + runProbe read probeCfg.DryRun</text>
+  <text class="ns" x="502" y="282" text-anchor="middle">CLI, YAML and defaults always agree</text>
+</g>
+
+<text class="head" x="28" y="322">Why this is a boundary fix, not a gotls patch</text>
+<g class="c-gray"><rect class="nb" x="28" y="332" width="624" height="64" rx="7"/>
+  <text class="note" x="42" y="352">1 · config.File.Apply(&amp;probeCfg, changed) is the only place YAML overrides are written.</text>
+  <text class="note" x="42" y="371">2 · Every cobra flag that represents a CommonConfig field must bind into that same struct.</text>
+  <text class="note" x="42" y="390">3 · A private flag variable silently creates a second source of truth; a shared binding removes the seam entirely.</text>
+</g>
+</svg>

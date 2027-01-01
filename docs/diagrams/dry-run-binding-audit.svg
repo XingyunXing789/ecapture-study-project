@@ -1,0 +1,79 @@
+<svg width="100%" viewBox="0 0 680 430" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>How the 0.14.26 gap was found: auditing the --dry-run call path</title>
+<desc>The audit traced one shared option from cobra flag registration through PersistentPreRunE and config.File.Apply to the run handler, then compared all seven probe commands. gotls was the only command binding its flag to a private variable, so a YAML dry-run override was rejected.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9.5px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="430" fill="#ffffff"/>
+<text class="head" x="28" y="26">Audit lens: trace one option end to end, then compare all seven commands</text>
+<text class="note" x="28" y="44">Question: does `dry-run: true` in a YAML file reach every probe's run handler under the flag &gt; file &gt; default rule?</text>
+
+<text class="th" x="28" y="68">The call path under audit</text>
+<g class="c-blue"><rect class="nb" x="28" y="76" width="196" height="52" rx="7"/>
+  <text class="nt" x="126" y="96" text-anchor="middle">1 · cobra registration</text>
+  <text class="ns" x="126" y="114" text-anchor="middle">Flags().BoolVar(&amp;target, ...)</text>
+</g>
+<line class="arr" x1="224" y1="102" x2="246" y2="102"/>
+<g class="c-teal"><rect class="nb" x="248" y="76" width="200" height="52" rx="7"/>
+  <text class="nt" x="348" y="96" text-anchor="middle">2 · PersistentPreRunE</text>
+  <text class="ns" x="348" y="114" text-anchor="middle">File.Apply(&amp;probeCfg, changed)</text>
+</g>
+<line class="arr" x1="448" y1="102" x2="470" y2="102"/>
+<g class="c-amber"><rect class="nb" x="472" y="76" width="180" height="52" rx="7"/>
+  <text class="nt" x="562" y="96" text-anchor="middle">3 · run handler</text>
+  <text class="ns" x="562" y="114" text-anchor="middle">reads its own bool / cfg</text>
+</g>
+
+<text class="th" x="28" y="158">Step 1 and step 2 disagree only when a command binds --dry-run to another variable</text>
+<g class="c-gray"><rect class="nb" x="28" y="166" width="624" height="168" rx="7"/></g>
+<text class="th" x="40" y="187">command</text>
+<text class="th" x="130" y="187">--dry-run writes</text>
+<text class="th" x="300" y="187">YAML Apply writes</text>
+<text class="th" x="450" y="187">run handler reads</text>
+<text class="th" x="575" y="187">YAML result</text>
+<line x1="40" y1="195" x2="640" y2="195" stroke="#d0d7de" stroke-width="0.8"/>
+
+<text class="cell" x="40" y="213">bash, zsh, tls, mysql, redis</text>
+<text class="mono" x="130" y="213">probeCfg.DryRun</text>
+<text class="mono" x="300" y="213">probeCfg.DryRun</text>
+<text class="mono" x="450" y="213">probeCfg.DryRun</text>
+<g class="c-teal"><rect class="nb" x="570" y="201" width="70" height="18" rx="4"/></g>
+<text class="cell" x="581" y="214">OK</text>
+
+<text class="cell" x="40" y="241">hello (kernel only)</text>
+<text class="cell" x="130" y="241">no dry-run flag</text>
+<text class="mono" x="300" y="241">probeCfg.DryRun</text>
+<text class="cell" x="450" y="241">n/a</text>
+<g class="c-gray"><rect class="nb" x="570" y="229" width="70" height="18" rx="4"/></g>
+<text class="cell" x="581" y="242">n/a</text>
+
+<g class="c-red"><rect class="nb" x="36" y="256" width="608" height="30" rx="4"/></g>
+<text class="cell" x="40" y="275">gotls</text>
+<text class="mono" x="130" y="275">gotlsDryRun</text>
+<text class="mono" x="300" y="275">probeCfg.DryRun</text>
+<text class="mono" x="450" y="275">gotlsDryRun (false)</text>
+<text class="cell" x="578" y="275">REJECTED</text>
+
+<text class="th" x="28" y="362">Measured reproduction (YAML: dry-run: true, max-events: 1)</text>
+<g class="c-gray"><rect class="nb" x="28" y="370" width="624" height="48" rx="7"/></g>
+<text class="mono" x="40" y="389">./ecapture-study bash  -c dryrun.yaml --output json   → exit 0, 1 JSON event</text>
+<text class="mono" x="40" y="407">./ecapture-study gotls -c dryrun.yaml --output json   → exit 1, "use --dry-run"</text>
+</svg>
