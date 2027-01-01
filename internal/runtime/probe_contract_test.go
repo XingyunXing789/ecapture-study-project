@@ -159,6 +159,90 @@ func TestRegisteredProbesCanBeReusedAcrossRuns(t *testing.T) {
 	}
 }
 
+// mockProbeTypes lists the registered probes that offer a --dry-run mock.
+// hello is excluded: it has no mock generator and needs Linux eBPF/root.
+func mockProbeTypes() []factory.ProbeType {
+	return []factory.ProbeType{
+		factory.ProbeTypeBash,
+		factory.ProbeTypeGoTLS,
+		factory.ProbeTypeMySQL,
+		factory.ProbeTypeRedis,
+		factory.ProbeTypeTLS,
+		factory.ProbeTypeZsh,
+	}
+}
+
+// TestRegisteredMockProbesHonorProcessFilter checks the dry-run parity contract
+// stated in docs/ARCHITECTURE.md: a mock must apply --pid and --comm exactly
+// like the kernel-side skip_event filter, so tests on Windows predict real
+// captures on Linux. Every mock sample uses a distinct fake PID (>= 27182) and
+// comm, so Pid=1 and a non-matching Comm must suppress all events. An
+// unfiltered control run proves the probe is actually emitting.
+func TestRegisteredMockProbesHonorProcessFilter(t *testing.T) {
+	// The slowest mock ticks every 400ms; 750ms covers almost two ticks.
+	const noEventWindow = 750 * time.Millisecond
+	filters := []struct {
+		name string
+		cfg  *config.CommonConfig
+	}{
+		{"pid mismatch", &config.CommonConfig{OutputFormat: "text", DryRun: true, Pid: 1}},
+		{"comm mismatch", &config.CommonConfig{OutputFormat: "text", DryRun: true, Comm: "no-such-process"}},
+	}
+	for _, pt := range mockProbeTypes() {
+		t.Run(string(pt), func(t *testing.T) {
+			for _, tc := range filters {
+				t.Run(tc.name, func(t *testing.T) {
+					p, err := factory.CreateProbe(pt)
+					if err != nil {
+						t.Fatalf("CreateProbe: %v", err)
+					}
+					if err := p.Initialize(context.Background(), tc.cfg); err != nil {
+						t.Fatalf("Initialize: %v", err)
+					}
+					if err := p.Start(context.Background()); err != nil {
+						t.Fatalf("Start: %v", err)
+					}
+					select {
+					case ev, ok := <-p.Events():
+						if ok {
+							t.Errorf("%s: emitted %T despite %s", pt, ev, tc.name)
+						}
+					case <-time.After(noEventWindow):
+					}
+					if err := p.Stop(context.Background()); err != nil {
+						t.Fatalf("Stop: %v", err)
+					}
+					if err := p.Close(); err != nil {
+						t.Fatalf("Close: %v", err)
+					}
+				})
+			}
+
+			// Control: without a process filter the probe must emit a sample.
+			p, err := factory.CreateProbe(pt)
+			if err != nil {
+				t.Fatalf("CreateProbe: %v", err)
+			}
+			cfg := &config.CommonConfig{OutputFormat: "text", DryRun: true}
+			if err := p.Initialize(context.Background(), cfg); err != nil {
+				t.Fatalf("Initialize: %v", err)
+			}
+			if err := p.Start(context.Background()); err != nil {
+				t.Fatalf("Start: %v", err)
+			}
+			defer func() { _ = p.Close() }()
+			select {
+			case ev, ok := <-p.Events():
+				if !ok || ev == nil {
+					t.Fatalf("%s: unfiltered control produced no event", pt)
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatalf("%s: unfiltered control timed out", pt)
+			}
+		})
+	}
+}
+
 // TestGoTLSEventsHonorStreamChunkContract checks that every event emitted by
 // the GoTLS probe satisfies domain.StreamChunk and that pcapng frames carry
 // the raw captured plaintext instead of the human-readable String() form.

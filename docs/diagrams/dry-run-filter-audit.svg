@@ -1,0 +1,81 @@
+<svg width="100%" viewBox="0 0 680 460" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>How the 0.14.27 gap was found: audit of process-filter parity across six dry-run mocks</title>
+<desc>Reading the architecture contract, inspecting Configure and gen.Run in every mock package, and confirming the drift with a cross-probe contract test that failed only for gotls.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9.5px; fill: var(--node-text-sub); }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+  </style>
+</defs>
+<rect width="680" height="460" fill="#ffffff"/>
+<text class="head" x="28" y="26">How the 0.14.27 gap was found: a written contract vs. six mocks</text>
+<text class="note" x="28" y="43">Audit path: stated invariant → source inspection → executable cross-probe test</text>
+
+<g class="c-blue"><rect class="nb" x="28" y="60" width="196" height="66" rx="7"/>
+  <text class="nt" x="40" y="80">1. Read the contract</text>
+  <text class="ns" x="40" y="97">docs/ARCHITECTURE.md says</text>
+  <text class="ns" x="40" y="112">dry-run mocks honor --pid / --comm</text>
+</g>
+<g class="c-blue"><rect class="nb" x="242" y="60" width="196" height="66" rx="7"/>
+  <text class="nt" x="254" y="80">2. Inspect the seam</text>
+  <text class="ns" x="254" y="97">grep Configure + gen.Run</text>
+  <text class="ns" x="254" y="112">in six mock.go files</text>
+</g>
+<g class="c-blue"><rect class="nb" x="456" y="60" width="196" height="66" rx="7"/>
+  <text class="nt" x="468" y="80">3. Prove with a test</text>
+  <text class="ns" x="468" y="97">cross-probe contract test</text>
+  <text class="ns" x="468" y="112">Pid=1 / unknown Comm</text>
+</g>
+<line x1="224" y1="93" x2="240" y2="93" stroke="#54aeff" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+<line x1="438" y1="93" x2="454" y2="93" stroke="#54aeff" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+
+<text class="head" x="28" y="160">Audit matrix: Configure stores filter + match predicate applied</text>
+<g class="c-gray"><rect class="nb" x="28" y="172" width="624" height="222" rx="7"/></g>
+<text class="mono" x="42" y="192">probe</text>
+<text class="mono" x="152" y="192">Configure reads pid/comm</text>
+<text class="mono" x="332" y="192">gen.Run match</text>
+<text class="mono" x="448" y="192">Pid=1</text>
+<text class="mono" x="534" y="192">Comm=no-such-process</text>
+<line x1="42" y1="200" x2="638" y2="200" stroke="#d0d7de" stroke-width="0.8"/>
+
+<text class="ns" x="42" y="222">bash / zsh / tls</text>
+<g class="c-teal"><rect class="nb" x="156" y="211" width="150" height="17" rx="4"/></g><text class="ns" x="180" y="223">processFilter</text>
+<g class="c-teal"><rect class="nb" x="336" y="211" width="88" height="17" rx="4"/></g><text class="ns" x="350" y="223">MatchProcess</text>
+<g class="c-teal"><rect class="nb" x="454" y="211" width="58" height="17" rx="4"/></g><text class="ns" x="468" y="223">silent</text>
+<g class="c-teal"><rect class="nb" x="540" y="211" width="78" height="17" rx="4"/></g><text class="ns" x="554" y="223">silent</text>
+
+<text class="ns" x="42" y="252">mysql / redis</text>
+<g class="c-teal"><rect class="nb" x="156" y="241" width="150" height="17" rx="4"/></g><text class="ns" x="180" y="253">processFilter + default</text>
+<g class="c-teal"><rect class="nb" x="336" y="241" width="88" height="17" rx="4"/></g><text class="ns" x="350" y="253">MatchProcess</text>
+<g class="c-teal"><rect class="nb" x="454" y="241" width="58" height="17" rx="4"/></g><text class="ns" x="468" y="253">silent</text>
+<g class="c-teal"><rect class="nb" x="540" y="241" width="78" height="17" rx="4"/></g><text class="ns" x="554" y="253">silent</text>
+
+<g class="c-red"><rect class="nb" x="38" y="268" width="604" height="30" rx="5"/></g>
+<text class="ns" x="42" y="287">gotls</text>
+<text class="mono" x="156" y="287">Configure(...) {}</text>
+<text class="mono" x="336" y="287">nil</text>
+<g class="c-red"><rect class="nb" x="454" y="277" width="58" height="17" rx="4"/></g><text class="ns" x="462" y="289">leaks</text>
+<g class="c-red"><rect class="nb" x="540" y="277" width="78" height="17" rx="4"/></g><text class="ns" x="548" y="289">leaks</text>
+
+<line x1="42" y1="310" x2="638" y2="310" stroke="#d0d7de" stroke-width="0.8"/>
+<text class="ns" x="42" y="330">Before fix: TestRegisteredMockProbesHonorProcessFilter fails on gotls only:</text>
+<text class="mono" x="42" y="349">gotls/pid_mismatch: emitted *gotls.Event despite pid mismatch (0.40s)</text>
+<text class="mono" x="42" y="367">gotls/comm_mismatch: emitted *gotls.Event despite comm mismatch (0.40s)</text>
+<text class="ns" x="42" y="385">All five other mocks passed both negative checks and the unfiltered control.</text>
+
+<g class="c-amber"><rect class="nb" x="28" y="408" width="624" height="36" rx="7"/>
+  <text class="ns" x="42" y="431">Diagnosis: the same three-line filter seam was copy-pasted into five mocks and omitted in the sixth; only a cross-probe test exposes the omission.</text>
+</g>
+</svg>

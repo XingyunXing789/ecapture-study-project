@@ -13,6 +13,10 @@ import (
 	"github.com/XingyunXing789/ecapture-study-project/internal/probe/facade"
 )
 
+// processFilter lets the mock implementation read --pid/--comm without
+// importing internal/config (forbidden by internal/archtest rule 3).
+type processFilter = facade.ProcessFilter
+
 func NewProbe() (domain.Probe, error) {
 	return facade.New(facade.Spec{
 		Name:   "gotls",

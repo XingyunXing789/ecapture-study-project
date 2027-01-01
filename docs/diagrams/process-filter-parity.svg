@@ -1,0 +1,61 @@
+<svg width="100%" viewBox="0 0 680 455" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Architecture idea: one process-filter invariant, two execution surfaces</title>
+<desc>--pid and --comm are one domain invariant implemented before event emission on both the kernel eBPF path and the dry-run mock path, so Windows tests predict Linux captures.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9.5px; fill: var(--node-text-sub); }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+  </style>
+</defs>
+<rect width="680" height="455" fill="#ffffff"/>
+<text class="head" x="28" y="26">Architecture idea: one filter invariant, two execution surfaces</text>
+<text class="note" x="28" y="43">Filtering is a semantic contract, not a platform-specific optimization</text>
+
+<g class="c-amber"><rect class="nb" x="150" y="60" width="380" height="54" rx="7"/>
+  <text class="nt" x="166" y="81">CommonConfig: --pid (exact) and --comm (prefix)</text>
+  <text class="ns" x="166" y="100">Validate() enforces comm &lt;= 15 bytes (TASK_COMM_LEN) for both surfaces</text>
+</g>
+
+<g class="c-blue"><rect class="nb" x="28" y="146" width="290" height="126" rx="7"/>
+  <text class="nt" x="42" y="168">Linux eBPF surface</text>
+  <text class="mono" x="42" y="190">ebpfutil.ApplyProcessFilter(spec, pid, comm)</text>
+  <text class="ns" x="42" y="207">writes filter_cfg map before NewCollection</text>
+  <text class="mono" x="42" y="229">skip_event(pid, comm) in kern/*.c</text>
+  <text class="ns" x="42" y="246">drops non-matching events inside the kernel,</text>
+  <text class="ns" x="42" y="260">before ringbuf submission</text>
+</g>
+
+<g class="c-teal"><rect class="nb" x="362" y="146" width="290" height="126" rx="7"/>
+  <text class="nt" x="376" y="168">Dry-run mock surface (any OS)</text>
+  <text class="mono" x="376" y="190">Configure(cfg) → processFilter</text>
+  <text class="ns" x="376" y="207">stores --pid / --comm on mockImpl</text>
+  <text class="mono" x="376" y="229">facade.MatchProcess(pid, comm, p, c)</text>
+  <text class="ns" x="376" y="246">drops non-matching samples in Generator,</text>
+  <text class="ns" x="376" y="260">before ch &lt;- s.New(now)</text>
+</g>
+<line x1="245" y1="114" x2="173" y2="144" stroke="#d4a72c" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+<line x1="435" y1="114" x2="507" y2="144" stroke="#d4a72c" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+
+<g class="c-gray"><rect class="nb" x="28" y="302" width="624" height="70" rx="7"/>
+  <text class="nt" x="42" y="324">Why the predicate sits upstream of the channel</text>
+  <text class="ns" x="42" y="343">A filter applied after emission would still construct events, occupy the channel buffer and slow the dispatcher;</text>
+  <text class="ns" x="42" y="359">dropping at the source makes dry-run and kernel paths agree on both content and back-pressure.</text>
+</g>
+
+<g class="c-blue"><rect class="nb" x="28" y="394" width="624" height="45" rx="7"/>
+  <text class="ns" x="42" y="413">Contract enforcement: TestRegisteredMockProbesHonorProcessFilter runs the same pid/comm negative cases</text>
+  <text class="ns" x="42" y="430">against all six mocks plus an unfiltered control, so a new mock cannot silently opt out of the invariant.</text>
+</g>
+</svg>

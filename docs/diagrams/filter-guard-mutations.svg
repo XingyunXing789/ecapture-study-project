@@ -1,0 +1,62 @@
+<svg width="100%" viewBox="0 0 680 400" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Verification design: mutation checks on the process-filter guard</title>
+<desc>Four deliberate regressions each kill the cross-probe contract test, proving the guard covers storage, predicate wiring, and both pid and comm semantics.</desc>
+<defs>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9.5px; fill: var(--node-text-sub); }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+  </style>
+</defs>
+<rect width="680" height="400" fill="#ffffff"/>
+<text class="head" x="28" y="26">Mutation checks: a green test is only as good as its failures</text>
+<text class="note" x="28" y="43">TestRegisteredMockProbesHonorProcessFilter · 4 injected regressions, 4 killed</text>
+
+<g class="c-gray"><rect class="nb" x="28" y="60" width="624" height="268" rx="7"/></g>
+<text class="mono" x="42" y="82">injected mutation</text>
+<text class="mono" x="390" y="82">guard response</text>
+<line x1="42" y1="90" x2="638" y2="90" stroke="#d0d7de" stroke-width="0.8"/>
+
+<g class="c-red"><rect class="nb" x="42" y="100" width="316" height="34" rx="4"/></g>
+<text class="mono" x="50" y="114">gotls Configure ignores cfg</text>
+<text class="ns" x="50" y="128">pid/comm left at zero → no filter applied</text>
+<g class="c-teal"><rect class="nb" x="390" y="100" width="246" height="34" rx="4"/></g>
+<text class="ns" x="400" y="114">FAIL: gotls/pid_mismatch</text>
+<text class="ns" x="400" y="128">and gotls/comm_mismatch</text>
+
+<g class="c-red"><rect class="nb" x="42" y="142" width="316" height="34" rx="4"/></g>
+<text class="mono" x="50" y="156">gotls gen.Run(..., nil, samples)</text>
+<text class="ns" x="50" y="170">predicate omitted at the generator seam</text>
+<g class="c-teal"><rect class="nb" x="390" y="142" width="246" height="34" rx="4"/></g>
+<text class="ns" x="400" y="156">FAIL: gotls/pid_mismatch</text>
+<text class="ns" x="400" y="170">and gotls/comm_mismatch</text>
+
+<g class="c-red"><rect class="nb" x="42" y="184" width="316" height="34" rx="4"/></g>
+<text class="mono" x="50" y="198">MatchProcess drops pid check</text>
+<text class="ns" x="50" y="212">shared predicate ignores exact pid match</text>
+<g class="c-teal"><rect class="nb" x="390" y="184" width="246" height="34" rx="4"/></g>
+<text class="ns" x="400" y="198">FAIL: pid_mismatch on all 6 mocks</text>
+<text class="ns" x="400" y="212">comm_mismatch still passes</text>
+
+<g class="c-red"><rect class="nb" x="42" y="226" width="316" height="34" rx="4"/></g>
+<text class="mono" x="50" y="240">MatchProcess drops comm check</text>
+<text class="ns" x="50" y="254">shared predicate ignores comm prefix</text>
+<g class="c-teal"><rect class="nb" x="390" y="226" width="246" height="34" rx="4"/></g>
+<text class="ns" x="400" y="240">FAIL: comm_mismatch on all 6 mocks</text>
+<text class="ns" x="400" y="254">pid_mismatch still passes</text>
+
+<text class="ns" x="42" y="292">Each mutation was reverted and gofmt/lint re-run; the restored tree passes all checks.</text>
+<text class="ns" x="42" y="312">The unfiltered control subcase prevents a trivial "always drop" implementation from passing.</text>
+
+<g class="c-blue"><rect class="nb" x="28" y="344" width="624" height="40" rx="7"/>
+  <text class="ns" x="42" y="369">Guard design: two independent negative filters + a positive control per probe = 18 checks that lock the dry-run filter contract.</text>
+</g>
+</svg>

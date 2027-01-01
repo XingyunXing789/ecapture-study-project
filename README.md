@@ -78,7 +78,11 @@ Visual diagrams (SVG, rendered on GitHub): [layers](docs/diagrams/layers.svg) ·
 [dry-run binding audit](docs/diagrams/dry-run-binding-audit.svg) ·
 [dry-run config seam](docs/diagrams/dry-run-config-seam.svg) ·
 [single config source of truth](docs/diagrams/single-config-source-of-truth.svg) ·
-[config precedence guard](docs/diagrams/config-precedence-guard.svg).
+[config precedence guard](docs/diagrams/config-precedence-guard.svg) ·
+[dry-run filter audit](docs/diagrams/dry-run-filter-audit.svg) ·
+[gotls filter seam](docs/diagrams/gotls-filter-seam.svg) ·
+[process filter parity](docs/diagrams/process-filter-parity.svg) ·
+[filter guard mutations](docs/diagrams/filter-guard-mutations.svg).
 
 ## Phases
 

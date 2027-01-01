@@ -3,6 +3,27 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.27
+
+### Fixed
+- `gotls --dry-run` silently ignored `--pid` and `--comm`. Its `Configure`
+  method was empty and passed a `nil` match predicate to `facade.Generator.Run`,
+  so every synthetic Go TLS event bypassed the process filter that the other
+  five mocks and the kernel `skip_event` path apply. `gotls` now reads
+  `facade.ProcessFilter` through a local alias and filters samples with
+  `facade.MatchProcess`, restoring the dry-run parity contract documented in
+  `docs/ARCHITECTURE.md` without importing `internal/config`.
+
+### Changed
+- Added `TestRegisteredMockProbesHonorProcessFilter` in
+  `internal/runtime/probe_contract_test.go`: a pid-mismatch case, a
+  comm-mismatch case and an unfiltered control for all six dry-run mocks.
+  It failed on `gotls` before the fix and passes now; four mutation checks
+  confirm it catches missing filter storage, a missing predicate, and either
+  predicate clause.
+- Documented the two-surface filter invariant and added four new SVG diagrams
+  under `docs/diagrams/`, linked from `README.md` and `docs/ARCHITECTURE.md`.
+
 ## 0.14.26
 
 ### Fixed

@@ -59,6 +59,10 @@ no rendering toolchain required:
 | [dry-run-config-seam.svg](diagrams/dry-run-config-seam.svg) | Before/after: gotls's private `gotlsDryRun` versus one shared `probeCfg.DryRun` write target |
 | [single-config-source-of-truth.svg](diagrams/single-config-source-of-truth.svg) | Architecture idea: one `CommonConfig` at the CLI boundary where flags, YAML and defaults converge |
 | [config-precedence-guard.svg](diagrams/config-precedence-guard.svg) | Three executable tests and their mutation checks that lock the flag > file > default seam |
+| [dry-run-filter-audit.svg](diagrams/dry-run-filter-audit.svg) | How the 0.14.27 gap was found: reading the dry-run parity contract, inspecting `Configure`/`gen.Run` in six mocks, and failing only on `gotls` |
+| [gotls-filter-seam.svg](diagrams/gotls-filter-seam.svg) | Before/after: an empty `Configure` and `nil` match predicate versus reading `processFilter` and delegating to `facade.MatchProcess` |
+| [process-filter-parity.svg](diagrams/process-filter-parity.svg) | Architecture idea: one `--pid`/`--comm` invariant with two upstream execution surfaces (kernel `skip_event` and mock `MatchProcess`) |
+| [filter-guard-mutations.svg](diagrams/filter-guard-mutations.svg) | Four injected regressions proving the cross-probe filter guard catches missing storage, missing predicate, and either predicate clause |
 
 ## The problem this architecture solves
 
@@ -420,6 +424,24 @@ against every dry-run probe; seen as a matrix they turn a single probe's
 behaviour into a six-probe obligation
 ([contract-matrix.svg](diagrams/contract-matrix.svg)). Before 0.14.23 both
 new columns failed for most probes.
+
+### Dry-run process-filter parity
+
+`--pid` (exact match) and `--comm` (prefix match, at most 15 bytes) are one
+invariant with two upstream execution surfaces
+([process-filter-parity.svg](diagrams/process-filter-parity.svg)): the kernel
+`skip_event` check fed by `ebpfutil.ApplyProcessFilter`, and
+`facade.MatchProcess` inside `facade.Generator.Run`. Both drop non-matching
+events before they reach `Events()`, so a Windows dry-run predicts a Linux
+capture. In 0.14.26 `gotls` was the only mock with an empty `Configure` and a
+`nil` match predicate, so `--pid`/`--comm` silently did nothing for it
+([dry-run-filter-audit.svg](diagrams/dry-run-filter-audit.svg),
+[gotls-filter-seam.svg](diagrams/gotls-filter-seam.svg)). Now
+`TestRegisteredMockProbesHonorProcessFilter` runs a pid-mismatch case, a
+comm-mismatch case and an unfiltered control against all six mocks; four
+mutation checks verify it catches missing storage, a missing predicate, and
+either predicate clause
+([filter-guard-mutations.svg](diagrams/filter-guard-mutations.svg)).
 
 ### Encoders and constructors keep their contracts
 

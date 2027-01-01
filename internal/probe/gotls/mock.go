@@ -12,13 +12,20 @@ import (
 // real uprobe on crypto/tls.(*Conn).write will produce. The run machinery
 // lives in facade.Generator; this file only declares the script.
 type mockImpl struct {
+	pid  uint64
+	comm string
 	tick time.Duration // optional pace override for tests
 	gen  facade.Generator
 }
 
-// Configure accepts the validated configuration; the Phase 2 mock has no
-// process filter to apply yet.
-func (m *mockImpl) Configure(domain.Configuration) {}
+// Configure stores the --pid/--comm filter values so the dry-run mock honors
+// the same process filter as the kernel-side skip_event path.
+func (m *mockImpl) Configure(cfg domain.Configuration) {
+	if pf, ok := cfg.(processFilter); ok {
+		m.pid = pf.GetPid()
+		m.comm = pf.GetComm()
+	}
+}
 
 func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 	const (
@@ -44,8 +51,9 @@ func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 	if interval <= 0 {
 		interval = 400 * time.Millisecond
 	}
-	// No match predicate: the gotls mock does not emulate --pid/--comm yet.
-	return m.gen.Run(ctx, ch, interval, nil, samples)
+	return m.gen.Run(ctx, ch, interval, func(p uint32, c string) bool {
+		return facade.MatchProcess(m.pid, m.comm, p, c)
+	}, samples)
 }
 
 func (m *mockImpl) Stop(ctx context.Context) error { return m.gen.Stop(ctx) }
