@@ -62,8 +62,11 @@ func (c *CommonConfig) Validate() error {
 	}
 
 	// Process name must fit the kernel's TASK_COMM_LEN (16 bytes incl. NUL).
+	// The check counts bytes, matching len() and the kernel field; the message
+	// says "bytes" too, since a multibyte name has fewer characters than bytes
+	// and "15 characters" contradicted the rejection it described.
 	if len(c.Comm) > 15 {
-		return fmt.Errorf("invalid --comm %q: must be at most 15 characters", c.Comm)
+		return fmt.Errorf("invalid --comm %q: must be at most 15 bytes (kernel TASK_COMM_LEN is 16 including the NUL)", c.Comm)
 	}
 
 	// The kernel filter_cfg map stores the pid as a u32, and ebpfutil casts

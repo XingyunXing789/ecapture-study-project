@@ -1,0 +1,118 @@
+<svg width="100%" viewBox="0 0 680 396" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>The --comm check counts bytes, but its error message said characters</title>
+<desc>Two examples of multibyte process names against the 15-byte TASK_COMM_LEN budget. Five CJK runes are 5 characters but 15 bytes and pass; adding one ASCII byte makes 16 bytes and fails. The old message ("must be at most 15 characters") contradicted that rejection; 0.14.29 makes the message say bytes.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="396" fill="#ffffff"/>
+<text class="head" x="28" y="26">Third finding: the validation message disagreed with its own check</text>
+<text class="note" x="28" y="44">len() counts UTF-8 bytes, which matches the kernel field. The old wording claimed characters.</text>
+<text class="th" x="28" y="66">A. five runes, 15 bytes: accepted</text>
+<g class="c-green">
+  <rect class="nb" x="28" y="74" width="200" height="36" rx="6"/>
+  <text class="mono" x="38" y="110">--comm "中中中中中"</text>
+</g>
+<text class="cell" x="244" y="90">runes: 5 / 15</text>
+<g class="c-blue"><rect class="nb" x="330" y="80" width="17" height="13" rx="2"/></g>
+<g class="c-blue"><rect class="nb" x="349" y="80" width="17" height="13" rx="2"/></g>
+<g class="c-blue"><rect class="nb" x="368" y="80" width="17" height="13" rx="2"/></g>
+<g class="c-blue"><rect class="nb" x="387" y="80" width="17" height="13" rx="2"/></g>
+<g class="c-blue"><rect class="nb" x="406" y="80" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="425" y="80" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="444" y="80" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="463" y="80" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="482" y="80" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="501" y="80" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="520" y="80" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="539" y="80" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="558" y="80" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="577" y="80" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="596" y="80" width="17" height="13" rx="2"/></g>
+<text class="cell" x="244" y="112">bytes: 15 / 15</text>
+<g class="c-green"><rect class="nb" x="330" y="102" width="17" height="13" rx="2"/></g>
+<g class="c-green"><rect class="nb" x="349" y="102" width="17" height="13" rx="2"/></g>
+<g class="c-green"><rect class="nb" x="368" y="102" width="17" height="13" rx="2"/></g>
+<g class="c-green"><rect class="nb" x="387" y="102" width="17" height="13" rx="2"/></g>
+<g class="c-green"><rect class="nb" x="406" y="102" width="17" height="13" rx="2"/></g>
+<g class="c-green"><rect class="nb" x="425" y="102" width="17" height="13" rx="2"/></g>
+<g class="c-green"><rect class="nb" x="444" y="102" width="17" height="13" rx="2"/></g>
+<g class="c-green"><rect class="nb" x="463" y="102" width="17" height="13" rx="2"/></g>
+<g class="c-green"><rect class="nb" x="482" y="102" width="17" height="13" rx="2"/></g>
+<g class="c-green"><rect class="nb" x="501" y="102" width="17" height="13" rx="2"/></g>
+<g class="c-green"><rect class="nb" x="520" y="102" width="17" height="13" rx="2"/></g>
+<g class="c-green"><rect class="nb" x="539" y="102" width="17" height="13" rx="2"/></g>
+<g class="c-green"><rect class="nb" x="558" y="102" width="17" height="13" rx="2"/></g>
+<g class="c-green"><rect class="nb" x="577" y="102" width="17" height="13" rx="2"/></g>
+<g class="c-green"><rect class="nb" x="596" y="102" width="17" height="13" rx="2"/></g>
+<text class="th" x="28" y="138">B. five runes + a = 6 runes, 16 bytes: rejected</text>
+<g class="c-amber">
+  <rect class="nb" x="28" y="146" width="200" height="36" rx="6"/>
+  <text class="mono" x="38" y="182">--comm "中中中中中a"</text>
+</g>
+<text class="cell" x="244" y="162">runes: 6 / 15</text>
+<g class="c-blue"><rect class="nb" x="330" y="152" width="17" height="13" rx="2"/></g>
+<g class="c-blue"><rect class="nb" x="349" y="152" width="17" height="13" rx="2"/></g>
+<g class="c-blue"><rect class="nb" x="368" y="152" width="17" height="13" rx="2"/></g>
+<g class="c-blue"><rect class="nb" x="387" y="152" width="17" height="13" rx="2"/></g>
+<g class="c-blue"><rect class="nb" x="406" y="152" width="17" height="13" rx="2"/></g>
+<g class="c-blue"><rect class="nb" x="425" y="152" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="444" y="152" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="463" y="152" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="482" y="152" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="501" y="152" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="520" y="152" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="539" y="152" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="558" y="152" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="577" y="152" width="17" height="13" rx="2"/></g>
+<g class="c-gray"><rect class="nb" x="596" y="152" width="17" height="13" rx="2"/></g>
+<text class="cell" x="244" y="184">bytes: 16 / 15</text>
+<g class="c-amber"><rect class="nb" x="330" y="174" width="17" height="13" rx="2"/></g>
+<g class="c-amber"><rect class="nb" x="349" y="174" width="17" height="13" rx="2"/></g>
+<g class="c-amber"><rect class="nb" x="368" y="174" width="17" height="13" rx="2"/></g>
+<g class="c-amber"><rect class="nb" x="387" y="174" width="17" height="13" rx="2"/></g>
+<g class="c-amber"><rect class="nb" x="406" y="174" width="17" height="13" rx="2"/></g>
+<g class="c-amber"><rect class="nb" x="425" y="174" width="17" height="13" rx="2"/></g>
+<g class="c-amber"><rect class="nb" x="444" y="174" width="17" height="13" rx="2"/></g>
+<g class="c-amber"><rect class="nb" x="463" y="174" width="17" height="13" rx="2"/></g>
+<g class="c-amber"><rect class="nb" x="482" y="174" width="17" height="13" rx="2"/></g>
+<g class="c-amber"><rect class="nb" x="501" y="174" width="17" height="13" rx="2"/></g>
+<g class="c-amber"><rect class="nb" x="520" y="174" width="17" height="13" rx="2"/></g>
+<g class="c-amber"><rect class="nb" x="539" y="174" width="17" height="13" rx="2"/></g>
+<g class="c-amber"><rect class="nb" x="558" y="174" width="17" height="13" rx="2"/></g>
+<g class="c-amber"><rect class="nb" x="577" y="174" width="17" height="13" rx="2"/></g>
+<g class="c-amber"><rect class="nb" x="596" y="174" width="17" height="13" rx="2"/></g>
+<g class="c-red"><rect class="nb" x="615" y="174" width="17" height="13" rx="2"/></g>
+<g class="c-red">
+  <rect class="nb" x="28" y="204" width="624" height="56" rx="6"/>
+  <text class="nt" x="38" y="221">before: the message contradicts the rejection</text>
+  <text class="ns" x="38" y="236">Error: invalid --comm "中中中中中a": must be at most 15 characters   (it has only 6)</text>
+</g>
+<g class="c-green">
+  <rect class="nb" x="28" y="272" width="624" height="56" rx="6"/>
+  <text class="nt" x="38" y="289">after: the message names the unit the check uses</text>
+  <text class="ns" x="38" y="304">Error: invalid --comm "中中中中中a": must be at most 15 bytes (kernel TASK_COMM_LEN is 16 including the NUL)</text>
+</g>
+<text class="note" x="28" y="352">Process names on Linux are byte arrays (TASK_COMM_LEN bytes), not runes: the byte limit is the correct one.</text>
+<text class="note" x="28" y="369">A message that says characters while rejecting on bytes sends users chasing a length that clearly fits.</text>
+<text class="note" x="28" y="386">Test pins both: 15 bytes accepted, 16 rejected, and the error text must contain "bytes".</text>
+</svg>

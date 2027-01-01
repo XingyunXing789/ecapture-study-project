@@ -1,0 +1,95 @@
+<svg width="100%" viewBox="0 0 680 436" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Round 0.14.29 guards: 3 failing tests first, then 8 mutations, 8 killed</title>
+<desc>Guard and mutation matrix for 0.14.29. Each row reverts one guard introduced this round and names the test that failed. M1-M4 cover the --debug consumer in Runner, M5-M6 the byte-accurate --comm limit and message, M7-M8 the mock comm fixtures.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="436" fill="#ffffff"/>
+<text class="head" x="28" y="26">Proof map: what each guard protects, and which mutation proves the test is load-bearing</text>
+<text class="note" x="28" y="44">Each test was observed red before its fix and green after; then each guard was reverted alone.</text>
+<text class="th" x="36" y="76">#</text>
+<text class="th" x="70" y="76">injected mutation</text>
+<text class="th" x="300" y="76">test that caught it</text>
+<text class="th" x="552" y="76">result</text>
+<g class="c-gray"><rect class="nb" x="28" y="86" width="624" height="26" rx="4"/></g>
+<text class="mono" x="36" y="103">M1</text>
+<text class="cell" x="70" y="103">remove the debug gate (always log)</text>
+<text class="mono" x="300" y="103">TestRunnerDebug* / NoDebug*</text>
+<g class="c-green"><rect class="nb" x="548" y="90" width="88" height="18" rx="3"/></g>
+<text class="cell" x="564" y="103">killed</text>
+<g class="c-gray"><rect class="nb" x="28" y="115" width="624" height="26" rx="4"/></g>
+<text class="mono" x="36" y="132">M2</text>
+<text class="cell" x="70" y="132">force debug off even with --debug</text>
+<text class="mono" x="300" y="132">TestRunnerDebug* / NoDebug*</text>
+<g class="c-green"><rect class="nb" x="548" y="119" width="88" height="18" rx="3"/></g>
+<text class="cell" x="564" y="132">killed</text>
+<g class="c-gray"><rect class="nb" x="28" y="144" width="624" height="26" rx="4"/></g>
+<text class="mono" x="36" y="161">M3</text>
+<text class="cell" x="70" y="161">drop comm from the debug config line</text>
+<text class="mono" x="300" y="161">TestRunnerDebug* / NoDebug*</text>
+<g class="c-green"><rect class="nb" x="548" y="148" width="88" height="18" rx="3"/></g>
+<text class="cell" x="564" y="161">killed</text>
+<g class="c-gray"><rect class="nb" x="28" y="173" width="624" height="26" rx="4"/></g>
+<text class="mono" x="36" y="190">M4</text>
+<text class="cell" x="70" y="190">delete the debug pipeline line</text>
+<text class="mono" x="300" y="190">TestRunnerDebug* / NoDebug*</text>
+<g class="c-green"><rect class="nb" x="548" y="177" width="88" height="18" rx="3"/></g>
+<text class="cell" x="564" y="190">killed</text>
+<g class="c-gray"><rect class="nb" x="28" y="202" width="624" height="26" rx="4"/></g>
+<text class="mono" x="36" y="219">M5</text>
+<text class="cell" x="70" y="219">comm limit 15 -&gt; 16 (off by one)</text>
+<text class="mono" x="300" y="219">TestValidateCommLimitCountsBytes</text>
+<g class="c-green"><rect class="nb" x="548" y="206" width="88" height="18" rx="3"/></g>
+<text class="cell" x="564" y="219">killed</text>
+<g class="c-gray"><rect class="nb" x="28" y="231" width="624" height="26" rx="4"/></g>
+<text class="mono" x="36" y="248">M6</text>
+<text class="cell" x="70" y="248">message back to "characters"</text>
+<text class="mono" x="300" y="248">TestValidateCommLimitCountsBytes</text>
+<g class="c-green"><rect class="nb" x="548" y="235" width="88" height="18" rx="3"/></g>
+<text class="cell" x="564" y="248">killed</text>
+<g class="c-gray"><rect class="nb" x="28" y="260" width="624" height="26" rx="4"/></g>
+<text class="mono" x="36" y="277">M7</text>
+<text class="cell" x="70" y="277">tls mock comm back to 17 bytes</text>
+<text class="mono" x="300" y="277">TestMockProbeEventComms/tls</text>
+<g class="c-green"><rect class="nb" x="548" y="264" width="88" height="18" rx="3"/></g>
+<text class="cell" x="564" y="277">killed</text>
+<g class="c-gray"><rect class="nb" x="28" y="289" width="624" height="26" rx="4"/></g>
+<text class="mono" x="36" y="306">M8</text>
+<text class="cell" x="70" y="306">gotls mock comm back to 17 bytes</text>
+<text class="mono" x="300" y="306">TestMockProbeEventComms/gotls</text>
+<g class="c-green"><rect class="nb" x="548" y="293" width="88" height="18" rx="3"/></g>
+<text class="cell" x="564" y="306">killed</text>
+<g class="c-green">
+  <rect class="nb" x="28" y="328" width="300" height="54" rx="6"/>
+  <text class="nt" x="38" y="345">tests added first, red before fix</text>
+  <text class="ns" x="38" y="360">3 new test groups failed on 0.14.28 code, pass after</text>
+</g>
+<g class="c-blue">
+  <rect class="nb" x="352" y="328" width="300" height="54" rx="6"/>
+  <text class="nt" x="362" y="345">build / vet / lint</text>
+  <text class="ns" x="362" y="360">green on Windows and GOOS=linux</text>
+</g>
+<text class="note" x="28" y="406">A mutation the tests do not notice is a rule nobody enforces: reverting each guard alone must turn a test red.</text>
+<text class="note" x="28" y="423">M7 and M8 run the cross-probe contract test, so a future mock fixture cannot quietly grow past 15 bytes again.</text>
+<text class="note" x="28" y="440">The 0.14.28 guard is untouched: full suite still runs its earlier pid-range and hello-filter tests.</text>
+</svg>

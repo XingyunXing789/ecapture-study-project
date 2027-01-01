@@ -1,0 +1,86 @@
+<svg width="100%" viewBox="0 0 680 492" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Knob audit: --debug was declared on every command and read by nobody</title>
+<desc>Config knob audit table. Every knob accepted by the CLI and YAML has a consumer in the Runner or probes except --debug, whose GetDebug() method was defined but never called. 0.14.29 wires it to Runner diagnostics.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; --node-text: #1f2328; --node-text-sub: #424a53; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: var(--node-text); }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: var(--node-text-sub); }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.5; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="492" fill="#ffffff"/>
+<text class="head" x="28" y="26">Found by asking of each config knob: who reads it?</text>
+<text class="note" x="28" y="44">grep GetDebug found the interface method, the getter and the flag - zero call sites.</text>
+<text class="th" x="36" y="76">knob</text>
+<text class="th" x="144" y="76">declared in</text>
+<text class="th" x="250" y="76">consumed by</text>
+<text class="th" x="506" y="76">state</text>
+<g class="c-gray"><rect class="nb" x="28" y="86" width="624" height="28" rx="4"/></g>
+<text class="mono" x="36" y="104">--pid</text>
+<text class="cell" x="144" y="104">flag + YAML</text>
+<text class="cell" x="250" y="104">probes: filter_cfg / MatchProcess / peerFilter</text>
+<text class="cell" x="506" y="104">wired</text>
+<g class="c-gray"><rect class="nb" x="28" y="116" width="624" height="28" rx="4"/></g>
+<text class="mono" x="36" y="134">--comm</text>
+<text class="cell" x="144" y="134">flag + YAML</text>
+<text class="cell" x="250" y="134">probes: filter_cfg / MatchProcess / peerFilter</text>
+<text class="cell" x="506" y="134">wired</text>
+<g class="c-gray"><rect class="nb" x="28" y="146" width="624" height="28" rx="4"/></g>
+<text class="mono" x="36" y="164">--filter</text>
+<text class="cell" x="144" y="164">flag + YAML</text>
+<text class="cell" x="250" y="164">Runner -&gt; dispatcher.SetMatcher</text>
+<text class="cell" x="506" y="164">wired</text>
+<g class="c-gray"><rect class="nb" x="28" y="176" width="624" height="28" rx="4"/></g>
+<text class="mono" x="36" y="194">--max-events</text>
+<text class="cell" x="144" y="194">flag + YAML</text>
+<text class="cell" x="250" y="194">Runner -&gt; events.Limit</text>
+<text class="cell" x="506" y="194">wired</text>
+<g class="c-gray"><rect class="nb" x="28" y="206" width="624" height="28" rx="4"/></g>
+<text class="mono" x="36" y="224">--output</text>
+<text class="cell" x="144" y="224">flag + YAML</text>
+<text class="cell" x="250" y="224">Runner -&gt; encoder + FileWriter</text>
+<text class="cell" x="506" y="224">wired</text>
+<g class="c-gray"><rect class="nb" x="28" y="236" width="624" height="28" rx="4"/></g>
+<text class="mono" x="36" y="254">--dry-run</text>
+<text class="cell" x="144" y="254">flag + YAML</text>
+<text class="cell" x="250" y="254">facade picks mock or eBPF Impl</text>
+<text class="cell" x="506" y="254">wired</text>
+<g class="c-red"><rect class="nb" x="28" y="266" width="624" height="28" rx="4"/></g>
+<text class="mono" x="36" y="284">--debug</text>
+<text class="cell" x="144" y="284">flag + YAML</text>
+<text class="cell" x="250" y="284">nobody: GetDebug() had zero callers</text>
+<text class="cell" x="506" y="284">dead</text>
+<g class="c-red">
+  <rect class="nb" x="28" y="308" width="300" height="68" rx="6"/>
+  <text class="nt" x="40" y="326">before 0.14.29: flag parsed, no effect</text>
+  <text class="ns" x="40" y="341">cmd.Flags().BoolVar(&amp;probeCfg.Debug, ...)</text>
+  <text class="ns" x="40" y="356">func GetDebug() bool { return c.Debug }</text>
+  <text class="ns" x="40" y="371">// no call site anywhere</text>
+</g>
+<g class="c-green">
+  <rect class="nb" x="352" y="308" width="300" height="68" rx="6"/>
+  <text class="nt" x="364" y="326">after: Runner gates [debug] lines on it</text>
+  <text class="ns" x="364" y="341">debug := r.Cfg.GetDebug()</text>
+  <text class="ns" x="364" y="356">debugf("config: ...")</text>
+  <text class="ns" x="364" y="371">debugf("pipeline: ...")</text>
+</g>
+<text class="note" x="28" y="400">A flag that parses, reaches CommonConfig and exposes a getter can still be a no-op: wiring is a chain with a last link.</text>
+<text class="note" x="28" y="417">Debug lines go to Runner.Log (stderr in the CLI); event streams stay byte-identical, so piping stdout is unaffected.</text>
+<text class="note" x="28" y="434">Tests pin both directions: [debug] present with --debug, absent without it; mutations kill each guard.</text>
+</svg>

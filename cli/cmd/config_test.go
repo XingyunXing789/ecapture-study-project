@@ -85,6 +85,28 @@ func TestDryRunFlagWritesSharedConfig(t *testing.T) {
 	}
 }
 
+// TestDebugFlagWritesSharedConfig guards the other half of the --debug seam:
+// the flag must write into the shared probeCfg that runProbe hands to the
+// Runner, which is the only place that reads GetDebug(). A flag bound to a
+// stray variable would parse fine and still do nothing.
+func TestDebugFlagWritesSharedConfig(t *testing.T) {
+	resetProbeConfig(t)
+	for name, cmd := range probeCommands() {
+		f := cmd.Flags().Lookup("debug")
+		if f == nil {
+			t.Fatalf("%s has no --debug flag", name)
+		}
+		if err := cmd.Flags().Set("debug", "true"); err != nil {
+			t.Fatalf("%s --debug: %v", name, err)
+		}
+		if !probeCfg.Debug {
+			t.Errorf("%s --debug did not set probeCfg.Debug", name)
+		}
+		_ = f.Value.Set("false")
+		f.Changed = false
+	}
+}
+
 // TestConfigFileDryRunAppliesToEveryProbeCommand exercises the real
 // PersistentPreRunE path: a YAML override must reach every probe command when
 // the user did not pass --dry-run explicitly (flag > file > default).

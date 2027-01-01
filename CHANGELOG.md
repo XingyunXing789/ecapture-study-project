@@ -3,6 +3,50 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.29
+
+### Fixed
+- `--debug` was a dead knob: every probe command registered the flag, the
+  YAML loader accepted `debug: true`, `CommonConfig` stored it and
+  `domain.Configuration` exposed `GetDebug()` - but no code ever called the
+  getter, so the advertised "verbose logging" changed nothing (output with
+  and without `--debug` was byte-for-byte identical). `runtime.Runner` now
+  gates `[debug]` diagnostics on it and writes them to its `Log` writer
+  (stderr in the CLI): the effective configuration after `Validate`, the
+  output pipeline (encoder type, writer count, regex-filter state) and every
+  event source with its count (the normal summary lists only the top three).
+  Event streams on stdout / `--output-file` stay untouched.
+- `tls` and `gotls` dry-run mocks emitted 17-byte process names
+  (`mock-https-client`, `gotls-demo-client`). The kernel's `TASK_COMM_LEN` is
+  16 bytes including the NUL, so `bpf_get_current_comm` yields at most 15;
+  `config.Validate` rejects a longer `--comm`, which meant the mock's own
+  identity could not be selected with an exact `--comm` (`--comm
+  mock-https-client` failed validation; only the prefix `--comm
+  mock-https` matched) and the fixture described a process that cannot
+  exist. The fixtures are now `mock-tls-client` (15 bytes) and
+  `gotls-demo-cli` (14 bytes).
+- `--comm` length errors said "must be at most 15 characters" while the
+  check counts bytes (`len`). With multibyte UTF-8 names the message
+  contradicted its own rejection (6 characters reported as exceeding 15
+  characters). `config.Validate` and `ebpfutil.ApplyProcessFilter` now say
+  bytes and name `TASK_COMM_LEN`.
+
+### Tests
+- `TestRunnerDebugEmitsConfigPipelineAndSources` and
+  `TestRunnerEmitsNoDebugLinesWithoutDebugFlag` pin both sides of the debug
+  gate; `TestDebugFlagWritesSharedConfig` pins the CLI flag binding.
+- `TestMockProbeEventCommsFitKernelLimit` runs every dry-run mock and fails
+  if an emitted comm is longer than 15 bytes or if `--comm <that exact
+  comm>` does not select the mock's own events.
+- `TestValidateCommLimitCountsBytesNotCharacters` accepts a 15-byte
+  multibyte comm, rejects a 16-byte one, and requires the error to mention
+  bytes.
+- Eight mutations reverted one guard each (debug gate, debug always off,
+  dropped comm field, removed pipeline line, 15 -> 16 limit, message back to
+  characters, both 17-byte fixtures) and all eight were killed.
+- New diagram pairs: knob-audit, debug-pipeline-tap, mock-comm-ruler,
+  comm-parity-chain, comm-bytes-vs-chars, guard-mutation-matrix.
+
 ## 0.14.28
 
 ### Fixed

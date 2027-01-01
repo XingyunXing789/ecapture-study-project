@@ -35,7 +35,7 @@ func ApplyProcessFilter(spec *ebpf.CollectionSpec, pid uint64, comm string) erro
 		return fmt.Errorf("pid %d exceeds the 32-bit kernel filter field", pid)
 	}
 	if len(comm) > 15 {
-		return fmt.Errorf("comm %q exceeds 15 characters", comm)
+		return fmt.Errorf("comm %q exceeds 15 bytes (kernel TASK_COMM_LEN is 16 including the NUL)", comm)
 	}
 	cfg := FilterCfg{Pid: uint32(pid)}
 	copy(cfg.Comm[:], comm)

@@ -29,10 +29,14 @@ func (m *mockImpl) Configure(cfg domain.Configuration) {
 
 func (m *mockImpl) Start(ctx context.Context, ch chan<- domain.Event) error {
 	// The mock only ever produces events from one fake process, so a filter
-	// that excludes it yields no output — same as the real probe.
+	// that excludes it yields no output — same as the real probe. The comm
+	// must fit the kernel TASK_COMM_LEN (15 bytes + NUL): a longer name cannot
+	// come from bpf_get_current_comm and config.Validate rejects it as --comm,
+	// which would make the mock's own identity unselectable. It used to be
+	// "mock-https-client" (17 bytes).
 	const (
 		pid  = uint32(9999)
-		comm = "mock-https-client"
+		comm = "mock-tls-client"
 	)
 	sample := []struct {
 		dir     uint32

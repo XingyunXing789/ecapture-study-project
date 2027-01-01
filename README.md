@@ -88,7 +88,13 @@ Visual diagrams (SVG, rendered on GitHub): [layers](docs/diagrams/layers.svg) ·
 [hello silent flags](docs/diagrams/hello-silent-flags.svg) ·
 [hello userspace filter](docs/diagrams/hello-userspace-filter.svg) ·
 [filter surface parity](docs/diagrams/filter-surface-parity.svg) ·
-[seam audit map](docs/diagrams/seam-audit-map.svg).
+[seam audit map](docs/diagrams/seam-audit-map.svg) ·
+[knob audit](docs/diagrams/knob-audit.svg) ·
+[debug pipeline tap](docs/diagrams/debug-pipeline-tap.svg) ·
+[mock comm ruler](docs/diagrams/mock-comm-ruler.svg) ·
+[comm parity chain](docs/diagrams/comm-parity-chain.svg) ·
+[comm bytes vs chars](docs/diagrams/comm-bytes-vs-chars.svg) ·
+[guard mutation matrix](docs/diagrams/guard-mutation-matrix.svg).
 
 ## Phases
 
@@ -134,6 +140,7 @@ Beyond the original plan:
 | `facade.RunState`: hello's kernel exit handshake promoted to the shared facade; all six kernel probes (bash, zsh, tls, mysql, redis, hello) now have a synchronous `Stop` (unblocks parked `ringbuf.Read`), a closed `Events()` channel and a race-free `IsRunning` | ✅ |
 | Single `CommonConfig` source of truth at the CLI boundary: `gotls --dry-run` shares `probeCfg.DryRun` so YAML `dry-run: true` works for every probe command, guarded by flag-binding and end-to-end tests | ✅ |
 | Parameter seams guarded: `--pid` above `2^32-1` rejected in `config.Validate` (no silent u32 wrap); `hello` honors `--pid`/`--comm` through a userspace `peerFilter` using the same `facade.MatchProcess` rule as the mocks | ✅ |
+| Config knobs audited: `--debug` finally has a consumer (`Runner` writes `[debug]` diagnostics to stderr); the `tls`/`gotls` mock comm fixtures fit the kernel's 15-byte `TASK_COMM_LEN`, so `--comm <mock comm>` selects the dry run's own process | ✅ |
 
 ## Usage
 
@@ -163,6 +170,10 @@ automatically. **Kernel-side** process filters `--pid N` / `--comm name` drop
 unrelated events inside the eBPF programs, before they reach the ringbuf
 (all uprobes; the mock probes apply the same rule so dry-run matches a real
 capture). Every run ends with a one-line summary: `N events, M filtered out`.
+Add `--debug` (or `debug: true` in the config file) to print `[debug]`
+diagnostics to stderr: the normalized configuration, the encoder/writer
+pipeline, and every event source with its count. Debug lines never touch
+stdout or `--output-file`, so JSON/CSV/pcapng output stays parseable.
 
 `pcapng` output is binary and opens in Wireshark; each captured TLS chunk
 becomes one IPv4/TCP packet (link type DLT_RAW):
