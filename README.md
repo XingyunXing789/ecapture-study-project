@@ -269,8 +269,8 @@ are eBPF kernel requirements, not a license grant for this repository.
 
 ## Contributing
 
-Feedback, issues and pull requests are welcome. This is a solo study project
-with no bounty program: contributors are credited by name (README credits or
-release notes) and may reference the work in a portfolio with the author's
-acknowledgement. If a contribution is ever reused in a closed-source or
-commercial edition, the author will request a CLA or written permission first.
+See [CONTRIBUTING.md](CONTRIBUTING.md). In short: **the commercial path
+takes no external pull requests**; documentation, tests and examples are
+welcome, and accepted contributions carry a lightweight CLA statement so
+they can travel with a future closed-source or dual-licensed edition
+without copyright disputes.
