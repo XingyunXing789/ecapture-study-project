@@ -6,7 +6,9 @@
 //     we stash the buffer pointer on entry and read it from a uretprobe.
 //     Return-value registers are not reliable at return time, hence the map.
 //
-// Same technique as upstream kern/openssl.h; independently re-implemented.
+// Technique studied from public documentation of gojue/ecapture (kern/openssl.h).
+// This file was written independently from scratch; no upstream source code was
+// copied. Unofficial study project, not affiliated with gojue/ecapture.
 #include "vmlinux.h"
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_tracing.h>

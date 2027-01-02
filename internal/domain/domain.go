@@ -1,5 +1,5 @@
 // Package domain defines the framework contracts.
-// Independent re-implementation of the contract layer concept from gojue/ecapture.
+// Independent implementation of the contract layer concept from gojue/ecapture public architecture.
 package domain
 
 import (

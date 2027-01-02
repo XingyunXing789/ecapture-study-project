@@ -2,13 +2,29 @@
 
 [![CI](https://github.com/XingyunXing789/ecapture-study-project/actions/workflows/ci.yml/badge.svg)](https://github.com/XingyunXing789/ecapture-study-project/actions/workflows/ci.yml)
 
-A study project that **rebuilds the architecture of [gojue/ecapture](https://github.com/gojue/ecapture)**
-step by step: a modular event-capture framework where eBPF probes feed a
-dispatcher and output pipeline.
+An independent study implementation of a modular eBPF event-capture framework
+where probes feed a dispatcher and output pipeline, developed by studying the
+public architecture and documentation of [gojue/ecapture](https://github.com/gojue/ecapture).
 
-> Architecture reference: **eCapture** by CFC4N and contributors. This project
-> re-implements its concepts independently for learning; no upstream source
-> code was copied. Original analysis documentation: [docs/index.html](docs/index.html).
+> **Independent implementation.** All code and documentation in this repository
+> were written from scratch by the author by studying public architecture
+> descriptions, papers and documentation. No upstream source code was copied.
+> This is an unofficial project with no affiliation, endorsement, or
+> sponsorship from gojue/ecapture, CFC4N, or its contributors. Original
+> analysis documentation: [docs/index.html](docs/index.html).
+>
+> The `SEC("license")` declarations in `kern/*.c` are eBPF kernel requirements,
+> not a license grant for this repository.
+
+## Repositories
+
+| Platform | Repository | Language | Notes |
+|---|---|---|---|
+| GitHub (English) | https://github.com/XingyunXing789/ecapture-study-project | English | this repository |
+| Gitee (Chinese) | https://gitee.com/felix-luckdev/ecapture-study-project | Chinese | independently maintained Chinese edition, not a mirror |
+
+The two repositories are maintained independently with separate commit
+histories and pushed separately. Content is not automatically synced.
 
 ## Architecture
 
@@ -226,11 +242,26 @@ Make targets: `bpf`, `build`, `linux`, `release`, `test`, `fmt`, `vet`, `clean`.
 
 ## License
 
-All rights reserved for now. The license will be decided as the project evolves.
-Feedback, issues and discussions are welcome.
-For permission to use, please open an issue or contact me.
+This repository is **source-available, non-commercial** software, licensed under
+the [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+- You may read, study, modify and share the code for **non-commercial purposes**
+  (personal learning, teaching, research, hobby projects).
+- **Commercial use is not permitted** without a separate written commercial
+  license from the author.
+- This is not an OSI-approved open-source license; please describe it as
+  "source-available, non-commercial", not "open source".
 
 Architecture reference: eCapture by CFC4N (https://github.com/gojue/ecapture).
-This is an independent re-implementation: the architecture and ideas were
-studied, no upstream source code was copied. The `SEC("license")` declarations
-in `kern/*.c` are eBPF kernel requirements, not a license grant for this repo.
+All code was written independently from public architecture descriptions; no
+upstream source code was copied. This is an unofficial project with no
+affiliation to gojue/ecapture. The `SEC("license")` declarations in `kern/*.c`
+are eBPF kernel requirements, not a license grant for this repository.
+
+## Contributing
+
+Feedback, issues and pull requests are welcome. This is a solo study project
+with no bounty program: contributors are credited by name (README credits or
+release notes) and may reference the work in a portfolio with the author's
+acknowledgement. If a contribution is ever reused in a closed-source or
+commercial edition, the author will request a CLA or written permission first.

@@ -11,7 +11,7 @@
 
 <nav>
   <div class="logo">eCapture Study</div>
-  <div class="logo-sub">Learning documentation for rebuilding gojue/ecapture</div>
+  <div class="logo-sub">Independent learning documentation referencing gojue/ecapture</div>
   <a href="#overview">1. Project Overview</a>
   <a href="#howitworks">2. How It Works (Core Idea)</a>
   <a href="#structure">3. Core Structure</a>
@@ -28,7 +28,7 @@
 <h1>eCapture Study Project</h1>
 <p>This documentation summarizes the analysis of the open-source program
 <a href="https://github.com/gojue/ecapture">gojue/ecapture</a> and provides a step-by-step
-guide to <b>reproduce, rebuild, improve and modify</b> it in this repository
+guide to <b>study, independently implement, improve and extend</b> the concepts in this repository
 (<a href="https://github.com/XingyunXing789/ecapture-study-project">ecapture-study-project</a>).
 Everything here is an original analysis written for learning — no source code was copied.</p>
 
@@ -128,7 +128,7 @@ study strategy below.</div>
   <code>factory.RegisterProbe("Bash", NewProbe)</code>. Adding a new module requires
   <b>zero changes to the framework</b> — implement the interface, register it, done.</p>
 </div>
-<p>This is exactly what we rebuild in Phase 2, with a mock probe instead of eBPF.</p>
+<p>This is exactly what we implement independently in Phase 2, with a mock probe instead of eBPF.</p>
 
 <!-- ================= 5. REPRODUCTION ================= -->
 <h2 id="repro">5. Reproduction Roadmap</h2>
@@ -249,12 +249,13 @@ everywhere; only the final phases need Linux (WSL2 Ubuntu).</p>
 
 <!-- ================= 9. LICENSE ================= -->
 <h2 id="license">9. License &amp; Attribution</h2>
-<p>All rights are reserved for now. The license will be decided as the project
-evolves. Feedback, issues and discussions are welcome; for permission to use,
-please open an issue or contact the author.</p>
+<p>This repository is source-available, non-commercial software licensed under the
+PolyForm Noncommercial License 1.0.0 (see LICENSE). Non-commercial study, teaching
+and research are permitted; commercial use requires a separate written license.</p>
 <p>The architecture reference is <a href="https://github.com/gojue/ecapture">gojue/ecapture</a>
 by <b>CFC4N and contributors</b>. Its concepts were studied and re-implemented
-independently; no upstream source code was copied. The eBPF
+independently; no upstream source code was copied. This is an unofficial project
+with no affiliation to gojue/ecapture. The eBPF
 <code>SEC("license")</code> declarations are kernel requirements for helper
 availability, not a license grant for this repository.</p>
 

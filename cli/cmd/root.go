@@ -24,10 +24,10 @@ var configPath string
 
 var rootCmd = &cobra.Command{
 	Use:     "ecapture-study [command]",
-	Short:   "Learning re-implementation of eCapture's architecture (eBPF TLS capture study)",
+	Short:   "Independent study implementation of an eBPF event-capture architecture",
 	Version: CliVersion,
-	Long: `ecapture-study is a study project that rebuilds the architecture of
-gojue/ecapture (https://github.com/gojue/ecapture) step by step:
+	Long: `ecapture-study is an independent study implementation developed by
+referencing the public architecture of gojue/ecapture (https://github.com/gojue/ecapture):
 
   Phase 1: CLI skeleton (cobra root command)          done
   Phase 2: probe framework + mock probe (runs on Windows)  done
@@ -35,7 +35,9 @@ gojue/ecapture (https://github.com/gojue/ecapture) step by step:
   Phase 4: bash command capture module                done - uretprobe on readline
   Phase 5: TLS plaintext capture                      done - uprobe on SSL_write
 
-Architecture reference: gojue/ecapture by CFC4N. No license - all rights reserved.`,
+Architecture reference: gojue/ecapture by CFC4N. Code written independently;
+no upstream source copied. Unofficial project, no affiliation. Source-available,
+non-commercial (PolyForm Noncommercial License 1.0.0).`,
 	Example: `ecapture-study --help
 ecapture-study --version
 ecapture-study list

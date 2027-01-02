@@ -5,9 +5,9 @@ owns which responsibility, which direction dependencies may point, and how to
 extend or debug the system. It is the map you keep in your head when you plan a
 change — so that "add a feature" means "add a module", not "rewrite everything".
 
-> Study context: this layout re-implements the architecture of
-> [gojue/ecapture](https://github.com/gojue/ecapture) (by CFC4N) independently.
-> The goal is to understand the architecture, not to copy the code.
+> Study context: this layout was designed independently by studying the public
+> architecture of [gojue/ecapture](https://github.com/gojue/ecapture) (by CFC4N).
+> No upstream source code was copied; unofficial project with no affiliation.
 
 ## Diagrams
 
