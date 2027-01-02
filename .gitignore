@@ -21,6 +21,7 @@ events.log
 
 # Go
 vendor/
+.tools/
 
 # eBPF build artifacts (regenerate with scripts/build-bpf.sh on Linux/WSL2)
 *.o
