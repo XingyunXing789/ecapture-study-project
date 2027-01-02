@@ -51,6 +51,8 @@ Full map, diagrams, the executable dependency rules, and a step-by-step
 "add a new probe" guide: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 Design of the next milestone (real gotls probe):
 [docs/gotls-design.md](docs/gotls-design.md).
+Minimal deployment (native Linux and Docker, config mounting, output
+backup notes): [docs/DEPLOY.md](docs/DEPLOY.md).
 
 Visual diagrams (SVG, rendered on GitHub): [layers](docs/diagrams/layers.svg) ·
 [self-registration](docs/diagrams/probe-registration.svg) ·
@@ -251,6 +253,13 @@ the [PolyForm Noncommercial License 1.0.0](LICENSE).
   license from the author.
 - This is not an OSI-approved open-source license; please describe it as
   "source-available, non-commercial", not "open source".
+
+License history: the initial commits were published under the Apache License
+2.0, and later commits briefly carried an "All rights reserved" notice. Those
+historical commits remain under the terms they were published with; the
+PolyForm Noncommercial License 1.0.0 applies to this version and all
+subsequent commits. Any commercial version of this tool would be developed
+in a separate private repository, not in this public one.
 
 Architecture reference: eCapture by CFC4N (https://github.com/gojue/ecapture).
 All code was written independently from public architecture descriptions; no
