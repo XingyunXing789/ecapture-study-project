@@ -1,0 +1,60 @@
+<svg width="100%" viewBox="0 0 680 424" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Close from Ready: before and after the fix</title>
+<desc>Before 0.14.30 facade.Close released the Impl but left the probe context created by Initialize alive with its AfterFunc watch armed. After the fix Close cancels p.ctx in the non-running branch, clears all handles and closes the Impl exactly once.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: #1f2328; }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: #424a53; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9.5px; fill: #1f2328; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.6; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrd { stroke: #57606a; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="424" fill="#ffffff"/>
+<text class="head" x="28" y="26">Close from Ready: before and after the fix</text>
+<text class="note" x="28" y="44">State Ready means Initialize succeeded but Start was never called; Close is the final owner of what Initialize acquired.</text>
+
+<g class="c-red"><rect class="nb" x="28" y="56" width="624" height="140" rx="8"/></g>
+<text class="nt" x="42" y="76">BEFORE - Close only calls Impl.Close(); p.ctx stays live</text>
+<g class="c-gray"><rect class="nb" x="42" y="88" width="94" height="44" rx="6"/><text class="mono" x="48" y="106">Initialize</text><text class="ns" x="48" y="119">p.ctx = derived</text></g>
+<g class="c-gray"><rect class="nb" x="150" y="88" width="104" height="44" rx="6"/><text class="mono" x="156" y="106">Close()</text><text class="ns" x="156" y="119">state = Ready</text></g>
+<g class="c-gray"><rect class="nb" x="268" y="88" width="112" height="44" rx="6"/><text class="mono" x="274" y="106">Impl.Close()</text><text class="ns" x="274" y="119">impl = nil</text></g>
+<g class="c-red"><rect class="nb" x="394" y="88" width="126" height="44" rx="6"/><text class="mono" x="400" y="106">p.ctx still live</text><text class="ns" x="400" y="119">p.cancel never called</text></g>
+<g class="c-red"><rect class="nb" x="534" y="88" width="104" height="44" rx="6"/><text class="mono" x="540" y="106">AfterFunc</text><text class="ns" x="540" y="119">watch armed</text></g>
+<line class="arr" x1="136" y1="110" x2="148" y2="110"/>
+<line class="arr" x1="254" y1="110" x2="266" y2="110"/>
+<line class="arrd" x1="380" y1="110" x2="392" y2="110"/>
+<line class="arrd" x1="520" y1="110" x2="532" y2="110"/>
+<text class="ns" x="42" y="154">With a long-lived parent (context.Background()), nothing ever cancels p.ctx: the context chain and any watches</text>
+<text class="ns" x="42" y="170">registered by callers survive the closed probe. Run contexts were cancelled only by Stop or Start's finish().</text>
+
+<line class="arr" x1="340" y1="198" x2="340" y2="216"/>
+<text class="nt" x="352" y="211">make Close the last owner of p.ctx</text>
+
+<g class="c-teal"><rect class="nb" x="28" y="220" width="624" height="162" rx="8"/></g>
+<text class="nt" x="42" y="240">AFTER - Close cancels p.ctx, clears the handles, closes the Impl once</text>
+<g class="c-gray"><rect class="nb" x="42" y="254" width="94" height="46" rx="6"/><text class="mono" x="48" y="272">Initialize</text><text class="ns" x="48" y="285">p.ctx = derived</text></g>
+<g class="c-gray"><rect class="nb" x="150" y="254" width="104" height="46" rx="6"/><text class="mono" x="156" y="272">Close()</text><text class="ns" x="156" y="285">state != Running</text></g>
+<g class="c-teal"><rect class="nb" x="268" y="254" width="126" height="46" rx="6"/><text class="mono" x="274" y="272">p.cancel(err)</text><text class="ns" x="274" y="285">p.ctx = nil</text></g>
+<g class="c-gray"><rect class="nb" x="408" y="254" width="112" height="46" rx="6"/><text class="mono" x="414" y="272">Impl.Close()</text><text class="ns" x="414" y="285">once, impl = nil</text></g>
+<g class="c-teal"><rect class="nb" x="534" y="254" width="104" height="46" rx="6"/><text class="mono" x="540" y="272">Closed</text><text class="ns" x="540" y="285">watch released</text></g>
+<line class="arr" x1="136" y1="277" x2="148" y2="277"/>
+<line class="arr" x1="254" y1="277" x2="266" y2="277"/>
+<line class="arr" x1="394" y1="277" x2="406" y2="277"/>
+<line class="arr" x1="520" y1="277" x2="532" y2="277"/>
+<text class="ns" x="42" y="324">From Running, Stop already cancels p.ctx and releases stopRun; Close calls Stop first, so the non-running branch</text>
+<text class="ns" x="42" y="340">covers Ready, Stopped and idempotent Close. p.cancel and p.ctx are cleared in every Close path.</text>
+<text class="ns" x="42" y="356">Re-Initialize afterwards allocates a fresh probe context and channel; the old cancel handle cannot be reused.</text>
+
+<text class="note" x="28" y="400">Invariant: a probe context created by Initialize is owned by the probe until Stop, re-Initialize or Close releases it.</text>
+</svg>

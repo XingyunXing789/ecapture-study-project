@@ -429,3 +429,58 @@ func TestCloseOnRunningProbeJoinsStopAndCloseErrors(t *testing.T) {
 		t.Errorf("second Close = %v, want nil (Impl already released)", err)
 	}
 }
+
+// Close after Initialize but before Start must still cancel the probe context
+// that Initialize created. Start was the only place that linked a run context
+// to that cancel handle, so closing a Ready probe left p.ctx alive until the
+// parent context ended (forever for context.Background()) and kept any
+// context.AfterFunc watches on it armed. Close owns every resource Initialize
+// acquired, not only the Impl.
+func TestCloseCancelsProbeContextWhenNeverStarted(t *testing.T) {
+	var impl *ctxImpl
+	p, err := New(Spec{
+		Name:   "x",
+		Buffer: 1,
+		NewImpl: func(bool) Impl {
+			impl = &ctxImpl{}
+			return impl
+		},
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	// A long-lived parent is the realistic case: an embedded runner or a test
+	// calling Initialize(context.Background()) would never release p.ctx on
+	// its own once the probe is closed.
+	if err := p.Initialize(context.Background(), stubConfig{}); err != nil {
+		t.Fatalf("Initialize: %v", err)
+	}
+	probeCtx := p.ctx
+	if probeCtx == nil || probeCtx.Err() != nil {
+		t.Fatal("probe context should be live after Initialize")
+	}
+	watchFired := make(chan struct{})
+	stopWatch := context.AfterFunc(probeCtx, func() { close(watchFired) })
+	defer stopWatch()
+
+	if err := p.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	select {
+	case <-watchFired:
+	case <-time.After(2 * time.Second):
+		t.Error("Close on a Ready probe did not cancel the probe context from Initialize")
+	}
+	if probeCtx.Err() == nil {
+		t.Error("probe context from Initialize is still live after Close")
+	}
+	if impl.closeCalls != 1 {
+		t.Errorf("Impl.Close calls = %d, want 1", impl.closeCalls)
+	}
+	if err := p.Close(); err != nil {
+		t.Errorf("second Close = %v, want nil", err)
+	}
+	if impl.closeCalls != 1 {
+		t.Errorf("Impl.Close calls after second Close = %d, want 1", impl.closeCalls)
+	}
+}

@@ -1,0 +1,75 @@
+<svg width="100%" viewBox="0 0 680 438" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Close-ready audit: how the 0.14.30 gap was found</title>
+<desc>Audit process for facade.Probe: list every acquisition made by Initialize and Start, then ask which transition releases it. The state-by-transition matrix exposes that Close from Ready released the Impl but cancelled no probe context.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; }
+    .c-green { --node-bg: #dafbe1; --node-border: #4ac26b; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: #1f2328; }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: #424a53; }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9.5px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9px; fill: #1f2328; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.6; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="438" fill="#ffffff"/>
+<text class="head" x="28" y="26">Close-ready audit: how the 0.14.30 gap was found</text>
+<text class="note" x="28" y="44">Method: list each facade acquisition, then ask which state transition owns its release.</text>
+
+<g class="c-blue"><rect class="nb" x="28" y="58" width="624" height="64" rx="8"/></g>
+<text class="nt" x="42" y="78">Step 1 - Trace the acquisition side of the shared facade</text>
+<g class="c-gray"><rect class="nb" x="42" y="88" width="134" height="24" rx="5"/><text class="mono" x="48" y="104">Initialize: p.ch, Impl</text></g>
+<g class="c-gray"><rect class="nb" x="186" y="88" width="182" height="24" rx="5"/><text class="mono" x="192" y="104">Initialize: p.ctx, p.cancel</text></g>
+<g class="c-gray"><rect class="nb" x="378" y="88" width="132" height="24" rx="5"/><text class="mono" x="384" y="104">Start: runCtx, watch</text></g>
+<g class="c-gray"><rect class="nb" x="520" y="88" width="118" height="24" rx="5"/><text class="mono" x="526" y="104">Start: p.stopRun</text></g>
+
+<line class="arr" x1="340" y1="124" x2="340" y2="146"/>
+<text class="nt" x="352" y="140">Step 2 - Check every exit transition against that list</text>
+
+<g class="c-gray"><rect class="nb" x="28" y="154" width="624" height="204" rx="8"/></g>
+<text class="th" x="42" y="174">Acquisition</text>
+<text class="th" x="238" y="174">Stop (from Running)</text>
+<text class="th" x="368" y="174">Close (from Running)</text>
+<text class="th" x="498" y="174">Close (from Ready)</text>
+<line x1="42" y1="182" x2="638" y2="182" stroke="#d0d7de" stroke-width="0.8"/>
+
+<g class="c-green"><rect class="nb" x="42" y="190" width="184" height="30" rx="4"/></g>
+<text class="cell" x="50" y="209">Impl (kernel / mock)</text>
+<g class="c-green"><rect class="nb" x="238" y="190" width="116" height="30" rx="4"/></g><text class="cell" x="246" y="209">Impl.Stop</text>
+<g class="c-green"><rect class="nb" x="368" y="190" width="116" height="30" rx="4"/></g><text class="cell" x="376" y="209">Stop, Impl.Close</text>
+<g class="c-green"><rect class="nb" x="498" y="190" width="136" height="30" rx="4"/></g><text class="cell" x="506" y="209">Impl.Close once</text>
+
+<g class="c-green"><rect class="nb" x="42" y="226" width="184" height="30" rx="4"/></g>
+<text class="cell" x="50" y="245">Events() channel</text>
+<g class="c-green"><rect class="nb" x="238" y="226" width="116" height="30" rx="4"/></g><text class="cell" x="246" y="245">generator / reader</text>
+<g class="c-green"><rect class="nb" x="368" y="226" width="116" height="30" rx="4"/></g><text class="cell" x="376" y="245">closed by Stop</text>
+<g class="c-green"><rect class="nb" x="498" y="226" width="136" height="30" rx="4"/></g><text class="cell" x="506" y="245">no run; next Init</text>
+
+<g class="c-green"><rect class="nb" x="42" y="262" width="184" height="30" rx="4"/></g>
+<text class="cell" x="50" y="281">runCtx + AfterFunc watch</text>
+<g class="c-green"><rect class="nb" x="238" y="262" width="116" height="30" rx="4"/></g><text class="cell" x="246" y="281">stopRun()</text>
+<g class="c-green"><rect class="nb" x="368" y="262" width="116" height="30" rx="4"/></g><text class="cell" x="376" y="281">Stop -&gt; stopRun</text>
+<g class="c-green"><rect class="nb" x="498" y="262" width="136" height="30" rx="4"/></g><text class="cell" x="506" y="281">not allocated</text>
+
+<g class="c-red"><rect class="nb" x="42" y="298" width="184" height="44" rx="4"/></g>
+<text class="cell" x="50" y="316">p.ctx + p.cancel</text>
+<text class="ns" x="50" y="331">created in Initialize</text>
+<g class="c-green"><rect class="nb" x="238" y="298" width="116" height="44" rx="4"/></g><text class="cell" x="246" y="317">p.cancel()</text><text class="ns" x="246" y="332">in Stop</text>
+<g class="c-green"><rect class="nb" x="368" y="298" width="116" height="44" rx="4"/></g><text class="cell" x="376" y="317">Stop cancels</text><text class="ns" x="376" y="332">p.ctx</text>
+<g class="c-red"><rect class="nb" x="498" y="298" width="136" height="44" rx="4"/></g><text class="cell" x="506" y="317">RED: never cancelled</text><text class="ns" x="506" y="332">leaked before 0.14.30</text>
+
+<text class="ns" x="42" y="348">The red cell is the only path where no transition touched p.cancel: Start was never called, so Stop never ran.</text>
+
+<g class="c-blue"><rect class="nb" x="28" y="368" width="624" height="54" rx="8"/></g>
+<text class="nt" x="42" y="388">Step 3 - Reproduce with a long-lived parent context</text>
+<text class="cell" x="42" y="406">Initialize(context.Background()) -&gt; register context.AfterFunc(p.ctx, ...) -&gt; Close() -&gt; watch never fires.</text>
+</svg>

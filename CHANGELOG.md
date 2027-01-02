@@ -3,6 +3,30 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.30
+
+### Fixed
+- `facade.Probe.Close` on an initialized but never-started probe (state
+  `Ready`) released the `Impl` but never cancelled the probe-scoped context
+  created by `Initialize`. `Start` was the only path that linked a run context
+  to that `CancelCauseFunc`, so with a long-lived parent (for example
+  `context.Background()` in an embedded runner) closing a `Ready` probe left
+  its context live forever and kept any `context.AfterFunc` watches armed.
+  `Close` now cancels that context in the non-running branch too, clears
+  `p.cancel` / `p.ctx` / `p.stopRun`, and still calls `Impl.Close` exactly
+  once. All seven probes inherit the fix through the shared facade.
+
+### Tests
+- `TestCloseCancelsProbeContextWhenNeverStarted` fails before the fix and
+  passes after it; it pins both context cancellation (including an
+  `AfterFunc` watch) and single `Impl.Close` plus `Close` idempotence.
+  Two single-guard mutations (dropping the `Ready` cancel, skipping
+  `Impl.Close` on `Ready`) are both killed by this test.
+
+### Docs
+- Added four SVG diagrams to `docs/diagrams/`: `close-ready-audit`,
+  `ready-close-leak`, `resource-ownership-pairs` and `close-guard-mutations`.
+
 ## 0.14.29
 
 ### Fixed

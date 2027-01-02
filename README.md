@@ -94,7 +94,11 @@ Visual diagrams (SVG, rendered on GitHub): [layers](docs/diagrams/layers.svg) ·
 [mock comm ruler](docs/diagrams/mock-comm-ruler.svg) ·
 [comm parity chain](docs/diagrams/comm-parity-chain.svg) ·
 [comm bytes vs chars](docs/diagrams/comm-bytes-vs-chars.svg) ·
-[guard mutation matrix](docs/diagrams/guard-mutation-matrix.svg).
+[guard mutation matrix](docs/diagrams/guard-mutation-matrix.svg) ·
+[close-ready audit](docs/diagrams/close-ready-audit.svg) ·
+[ready close leak](docs/diagrams/ready-close-leak.svg) ·
+[resource ownership pairs](docs/diagrams/resource-ownership-pairs.svg) ·
+[close guard mutations](docs/diagrams/close-guard-mutations.svg).
 
 ## Phases
 
@@ -141,6 +145,7 @@ Beyond the original plan:
 | Single `CommonConfig` source of truth at the CLI boundary: `gotls --dry-run` shares `probeCfg.DryRun` so YAML `dry-run: true` works for every probe command, guarded by flag-binding and end-to-end tests | ✅ |
 | Parameter seams guarded: `--pid` above `2^32-1` rejected in `config.Validate` (no silent u32 wrap); `hello` honors `--pid`/`--comm` through a userspace `peerFilter` using the same `facade.MatchProcess` rule as the mocks | ✅ |
 | Config knobs audited: `--debug` finally has a consumer (`Runner` writes `[debug]` diagnostics to stderr); the `tls`/`gotls` mock comm fixtures fit the kernel's 15-byte `TASK_COMM_LEN`, so `--comm <mock comm>` selects the dry run's own process | ✅ |
+| Facade teardown closes every acquisition: `Close` on an initialized but never-started probe now cancels the probe context created by `Initialize`, so no context or `AfterFunc` watch survives the probe | ✅ |
 
 ## Usage
 

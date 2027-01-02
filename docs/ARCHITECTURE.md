@@ -75,6 +75,10 @@ no rendering toolchain required:
 | [comm-parity-chain.svg](diagrams/comm-parity-chain.svg) | Optimization logic: the exact `--comm` of the mock's own identity was rejected by `Validate` before reaching `MatchProcess`; shortened fixtures complete the chain |
 | [comm-bytes-vs-chars.svg](diagrams/comm-bytes-vs-chars.svg) | Why the `--comm` error said characters: five CJK runes are 15 bytes (accepted) while six runes plus one byte is 16 (rejected); both messages now say bytes |
 | [guard-mutation-matrix.svg](diagrams/guard-mutation-matrix.svg) | Round 0.14.29 proof map: 3 failing tests first, then 8 single-guard mutations and the test that caught each, 8/8 killed |
+| [close-ready-audit.svg](diagrams/close-ready-audit.svg) | How the 0.14.30 gap was found: auditing every state × transition of `facade.Probe` for a release that matches each `Initialize` acquisition |
+| [ready-close-leak.svg](diagrams/ready-close-leak.svg) | Before/after: `Close` from `Ready` released the `Impl` but left `p.ctx` live with its `AfterFunc` watch versus cancelling and clearing all handles |
+| [resource-ownership-pairs.svg](diagrams/resource-ownership-pairs.svg) | Architecture idea: a resource ledger pairing each facade acquisition with its release owner on every exit path, not just the happy path |
+| [close-guard-mutations.svg](diagrams/close-guard-mutations.svg) | Round 0.14.30 proof map: the failing-before test and two single-guard mutations it kills |
 
 ## The problem this architecture solves
 
@@ -427,6 +431,20 @@ Two shared pieces now answer it once
   first, joins stop and close errors, releases the `Impl` exactly once and
   cancels the run context even when `Impl.Stop` fails
   ([close-stops-run.svg](diagrams/close-stops-run.svg)).
+  `Initialize` itself allocates a probe-scoped context with a
+  `CancelCauseFunc`, a fresh `Events()` channel and an `Impl`. The ownership
+  rule for 0.14.30 is that **every acquisition has a named release on every
+  exit path**: `Stop` cancels `p.ctx` and `p.stopRun`, `Close` cancels `p.ctx`
+  even when `Start` was never called (otherwise a `Ready` probe closed under
+  `context.Background()` leaves the context and its `AfterFunc` watches alive
+  forever), and both clear the handles so a later `Initialize` starts clean
+  ([close-ready-audit.svg](diagrams/close-ready-audit.svg),
+  [ready-close-leak.svg](diagrams/ready-close-leak.svg),
+  [resource-ownership-pairs.svg](diagrams/resource-ownership-pairs.svg)).
+  `TestCloseCancelsProbeContextWhenNeverStarted` pins the probe context
+  cancellation, the `Impl.Close` call and `Close` idempotence; two
+  single-guard mutations are both killed
+  ([close-guard-mutations.svg](diagrams/close-guard-mutations.svg)).
 
 Drift is caught by contract tests, not by reading six files: `Stop` must be
 synchronous and `Close` must stop the generator. The new

@@ -207,7 +207,10 @@ func (p *Probe) Stop(ctx context.Context) error {
 // Close releases the probe. Closing a running probe stops its run first:
 // releasing an Impl's resources while its generator still writes into
 // Events() is a use-after-close (and with real eBPF objects it would use
-// unloaded maps). Close is idempotent and releases the Impl exactly once;
+// unloaded maps). Close also cancels the probe context created by Initialize,
+// even when Start was never called: that context belongs to the run, not to
+// the parent context, so leaving it live strands AfterFunc watches after the
+// probe is gone. Close is idempotent and releases the Impl exactly once;
 // a closed probe must be Initialize'd again before Start.
 func (p *Probe) Close() error {
 	var errs []error
@@ -215,7 +218,18 @@ func (p *Probe) Close() error {
 		if err := p.Stop(context.Background()); err != nil {
 			errs = append(errs, fmt.Errorf("%s probe: close: stop run: %w", p.spec.Name, err))
 		}
+	} else if p.cancel != nil {
+		// Stop already cancels p.ctx for a running or stopped probe. A probe
+		// closed directly from Ready has no run yet, so Close is the last
+		// owner of the context Initialize created.
+		p.cancel(fmt.Errorf("%s probe: closed", p.spec.Name))
 	}
+	if p.stopRun != nil {
+		p.stopRun()
+		p.stopRun = nil
+	}
+	p.cancel = nil
+	p.ctx = nil
 	if p.impl == nil {
 		if p.state != stateNew {
 			p.state = stateClosed

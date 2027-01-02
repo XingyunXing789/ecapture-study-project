@@ -1,0 +1,65 @@
+<svg width="100%" viewBox="0 0 680 430" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Resource ownership pairs in facade.Probe</title>
+<desc>Architecture idea beyond a layer diagram: a resource ledger that pairs each acquisition in the shared probe facade with its named release owner on every exit path, so no exit route can leave an acquisition behind.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; }
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; }
+    .c-amber { --node-bg: #fff8c5; --node-border: #d4a72c; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: #1f2328; }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: #424a53; }
+    .th { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; font-weight: 600; fill: #1f2328; }
+    .cell { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9.5px; fill: #1f2328; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9px; fill: #1f2328; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.6; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="430" fill="#ffffff"/>
+<text class="head" x="28" y="26">Resource ownership pairs: every acquisition needs a release owner</text>
+<text class="note" x="28" y="44">Architecture idea: model the facade as a ledger of acquire/release pairs across all exit paths, not as a static layer box.</text>
+
+<g class="c-blue"><rect class="nb" x="28" y="56" width="624" height="62" rx="8"/></g>
+<text class="nt" x="42" y="76">Acquisition side</text>
+<g class="c-gray"><rect class="nb" x="42" y="84" width="114" height="24" rx="5"/><text class="mono" x="48" y="100">Init: p.ch</text></g>
+<g class="c-gray"><rect class="nb" x="166" y="84" width="114" height="24" rx="5"/><text class="mono" x="172" y="100">Init: Impl</text></g>
+<g class="c-gray"><rect class="nb" x="290" y="84" width="134" height="24" rx="5"/><text class="mono" x="296" y="100">Init: p.ctx / cancel</text></g>
+<g class="c-gray"><rect class="nb" x="434" y="84" width="102" height="24" rx="5"/><text class="mono" x="440" y="100">Start: runCtx</text></g>
+<g class="c-gray"><rect class="nb" x="546" y="84" width="92" height="24" rx="5"/><text class="mono" x="552" y="100">Start: watch</text></g>
+
+<line class="arr" x1="340" y1="120" x2="340" y2="142"/>
+<text class="nt" x="352" y="136">Pair each acquisition with its release on every transition</text>
+
+<g class="c-gray"><rect class="nb" x="28" y="150" width="624" height="184" rx="8"/></g>
+<text class="th" x="42" y="170">Acquisition</text>
+<text class="th" x="212" y="170">Release owner</text>
+<text class="th" x="382" y="170">Exit paths covered</text>
+<line x1="42" y1="178" x2="638" y2="178" stroke="#d0d7de" stroke-width="0.8"/>
+
+<g class="c-teal"><rect class="nb" x="42" y="186" width="158" height="32" rx="4"/></g><text class="cell" x="50" y="206">p.ctx / p.cancel</text>
+<g class="c-teal"><rect class="nb" x="212" y="186" width="158" height="32" rx="4"/></g><text class="cell" x="220" y="206">Stop + Close + Init</text>
+<g class="c-gray"><rect class="nb" x="382" y="186" width="254" height="32" rx="4"/></g><text class="cell" x="390" y="206">Ready-Close, Run-Stop, Run-Close, Re-Init</text>
+
+<g class="c-teal"><rect class="nb" x="42" y="224" width="158" height="32" rx="4"/></g><text class="cell" x="50" y="244">Impl (kernel or mock)</text>
+<g class="c-teal"><rect class="nb" x="212" y="224" width="158" height="32" rx="4"/></g><text class="cell" x="220" y="244">Close + Re-Init</text>
+<g class="c-gray"><rect class="nb" x="382" y="224" width="254" height="32" rx="4"/></g><text class="cell" x="390" y="244">Impl.Close once, state = Closed</text>
+
+<g class="c-teal"><rect class="nb" x="42" y="262" width="158" height="32" rx="4"/></g><text class="cell" x="50" y="282">runCtx + AfterFunc</text>
+<g class="c-teal"><rect class="nb" x="212" y="262" width="158" height="32" rx="4"/></g><text class="cell" x="220" y="282">p.stopRun / finish()</text>
+<g class="c-gray"><rect class="nb" x="382" y="262" width="254" height="32" rx="4"/></g><text class="cell" x="390" y="282">Stop, Close, Start error, Re-Init</text>
+
+<g class="c-teal"><rect class="nb" x="42" y="300" width="158" height="26" rx="4"/></g><text class="cell" x="50" y="317">p.ch (Events())</text>
+<g class="c-teal"><rect class="nb" x="212" y="300" width="158" height="26" rx="4"/></g><text class="cell" x="220" y="317">Impl run closes it</text>
+<g class="c-gray"><rect class="nb" x="382" y="300" width="254" height="26" rx="4"/></g><text class="cell" x="390" y="317">Re-Init allocates a fresh channel</text>
+
+<g class="c-amber"><rect class="nb" x="28" y="346" width="624" height="68" rx="8"/></g>
+<text class="nt" x="42" y="366">Design rule: the parent context is not a garbage collector</text>
+<text class="cell" x="42" y="384">A context derived inside a component belongs to that component's lifecycle. If the parent is context.Background(),</text>
+<text class="cell" x="42" y="400">only an explicit cancel on Stop / re-Initialize / Close releases the child and the watches attached to it.</text>
+</svg>

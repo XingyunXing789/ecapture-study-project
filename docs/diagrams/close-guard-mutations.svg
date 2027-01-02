@@ -1,0 +1,49 @@
+<svg width="100%" viewBox="0 0 680 404" role="img" xmlns="http://www.w3.org/2000/svg">
+<title>Close-ready proof map: failing test and mutation checks</title>
+<desc>Round 0.14.30 proof: TestCloseCancelsProbeContextWhenNeverStarted fails before the fix, passes after it, and kills two single-guard mutations by reporting the exact broken invariant.</desc>
+<defs>
+  <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <style>
+    .c-gray { --node-bg: #f6f8fa; --node-border: #d0d7de; }
+    .c-red { --node-bg: #ffebe9; --node-border: #ff8182; }
+    .c-teal { --node-bg: #d1f4e0; --node-border: #4ac26b; }
+    .c-blue { --node-bg: #ddf4ff; --node-border: #54aeff; }
+    .head { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #1f2328; }
+    .nt { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: #1f2328; }
+    .ns { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; fill: #424a53; }
+    .mono { font-family: Consolas, 'Courier New', monospace; font-size: 9px; fill: #1f2328; }
+    .note { font-family: 'Segoe UI', Arial, sans-serif; font-size: 10px; fill: #57606a; }
+    .nb { fill: var(--node-bg); stroke: var(--node-border); stroke-width: 0.6; }
+    .arr { stroke: #57606a; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+  </style>
+</defs>
+<rect width="680" height="404" fill="#ffffff"/>
+<text class="head" x="28" y="26">Close-ready proof map: failing test and mutation checks</text>
+<text class="note" x="28" y="44">One test guards three properties of Close from Ready; each single-guard mutation below is killed by it.</text>
+
+<g class="c-blue"><rect class="nb" x="28" y="58" width="624" height="64" rx="8"/></g>
+<text class="nt" x="42" y="78">Regression test - TestCloseCancelsProbeContextWhenNeverStarted</text>
+<g class="c-gray"><rect class="nb" x="42" y="88" width="190" height="24" rx="5"/><text class="cell" x="48" y="104" font-family="Consolas, 'Courier New', monospace" font-size="9" fill="#1f2328">Initialize(context.Background())</text></g>
+<g class="c-gray"><rect class="nb" x="242" y="88" width="176" height="24" rx="5"/><text class="mono" x="248" y="104">AfterFunc(p.ctx, ...)</text></g>
+<g class="c-gray"><rect class="nb" x="428" y="88" width="210" height="24" rx="5"/><text class="mono" x="434" y="104">Close() -&gt; watch + Impl.Close</text></g>
+
+<g class="c-red"><rect class="nb" x="28" y="134" width="624" height="44" rx="8"/></g>
+<text class="cell" x="42" y="152">BEFORE the fix: FAIL - watch never fires, p.ctx.Err() == nil</text>
+<text class="ns" x="42" y="168">The test reproduces the leak with a 2s timeout instead of relying on a goroutine-count heuristic.</text>
+
+<line class="arr" x1="340" y1="180" x2="340" y2="198"/>
+<g class="c-teal"><rect class="nb" x="28" y="202" width="624" height="42" rx="8"/></g>
+<text class="cell" x="42" y="220">AFTER the fix: PASS - watch fires, Impl.Close calls = 1, second Close is a no-op</text>
+<text class="ns" x="42" y="236">All existing facade and runtime contract tests stay green on Windows and GOOS=linux.</text>
+
+<text class="nt" x="28" y="266">Mutation checks on the new guards (2 / 2 killed)</text>
+<g class="c-red"><rect class="nb" x="28" y="276" width="624" height="48" rx="6"/></g>
+<text class="mono" x="42" y="294">M1: remove p.cancel(err) in Close's non-running branch</text>
+<text class="ns" x="42" y="312">KILLED - "Close on a Ready probe did not cancel the probe context from Initialize"</text>
+
+<g class="c-red"><rect class="nb" x="28" y="332" width="624" height="48" rx="6"/></g>
+<text class="mono" x="42" y="350">M2: skip Impl.Close when state == stateReady</text>
+<text class="ns" x="42" y="368">KILLED - "Impl.Close calls = 0, want 1"</text>
+</svg>
