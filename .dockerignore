@@ -1,0 +1,10 @@
+# Keep the build context small; local build outputs and VCS data are not
+# needed inside the image.
+.git
+.github
+bin
+docs
+*.md
+!README.md
+kern/*.o
+ecapture.yaml
