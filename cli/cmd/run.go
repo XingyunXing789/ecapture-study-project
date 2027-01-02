@@ -21,7 +21,14 @@ func runProbe(cmd *cobra.Command, probeType factory.ProbeType) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	r := &runtime.Runner{Cfg: &probeCfg, Type: probeType, Log: cmd.ErrOrStderr()}
+	r := &runtime.Runner{
+		Cfg:  &probeCfg,
+		Type: probeType,
+		Log:  cmd.ErrOrStderr(),
+		// Structured JSON Lines run records share stderr with the human
+		// lines; the event stream (stdout / --output-file) stays untouched.
+		RunLog: cmd.ErrOrStderr(),
+	}
 	return r.Run(ctx)
 }
 

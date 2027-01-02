@@ -3,6 +3,7 @@ package runtime
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -52,6 +53,60 @@ func TestRunnerToleratesNilLog(t *testing.T) {
 
 	if err := r.Run(context.Background()); err != nil {
 		t.Fatalf("run with nil Log: %v", err)
+	}
+}
+
+// RunLog, when set, must receive one JSON Lines record per run outcome:
+// run.start when the probe begins capturing and run.stop with a duration on
+// a successful finish. Setup failures (before startedAt is set) emit nothing.
+func TestRunnerEmitsRunLogRecords(t *testing.T) {
+	cfg := &config.CommonConfig{OutputFormat: "text", MaxEvents: 1, DryRun: true}
+	var buf bytes.Buffer
+	r := &Runner{Cfg: cfg, Type: factory.ProbeTypeBash, Log: io.Discard, RunLog: &buf}
+
+	if err := r.Run(context.Background()); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+
+	var events []string
+	for _, line := range strings.Split(strings.TrimSuffix(buf.String(), "\n"), "\n") {
+		var rec struct {
+			Event      string `json:"event"`
+			DurationMS int64  `json:"duration_ms"`
+			Fields     struct {
+				Probe string `json:"probe"`
+			} `json:"fields"`
+		}
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			t.Fatalf("runlog line is not valid JSON: %v (%q)", err, line)
+		}
+		events = append(events, rec.Event)
+		if rec.Fields.Probe != string(factory.ProbeTypeBash) {
+			t.Errorf("record %q: probe = %q", rec.Event, rec.Fields.Probe)
+		}
+		if rec.Event == "run.stop" && rec.DurationMS < 0 {
+			t.Errorf("run.stop duration must not be negative: %d", rec.DurationMS)
+		}
+	}
+	want := []string{"run.start", "run.stop"}
+	if len(events) != len(want) {
+		t.Fatalf("events = %v, want %v", events, want)
+	}
+	for i, ev := range want {
+		if events[i] != ev {
+			t.Errorf("events[%d] = %q, want %q", i, events[i], ev)
+		}
+	}
+}
+
+// A nil RunLog must keep the pre-runlog behaviour: no structured records,
+// the run still completes.
+func TestRunnerToleratesNilRunLog(t *testing.T) {
+	cfg := &config.CommonConfig{OutputFormat: "text", MaxEvents: 1, DryRun: true}
+	r := &Runner{Cfg: cfg, Type: factory.ProbeTypeBash, Log: io.Discard, RunLog: nil}
+
+	if err := r.Run(context.Background()); err != nil {
+		t.Fatalf("run with nil RunLog: %v", err)
 	}
 }
 

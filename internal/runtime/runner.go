@@ -10,12 +10,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/XingyunXing789/ecapture-study-project/internal/config"
 	"github.com/XingyunXing789/ecapture-study-project/internal/domain"
 	"github.com/XingyunXing789/ecapture-study-project/internal/events"
 	"github.com/XingyunXing789/ecapture-study-project/internal/factory"
 	"github.com/XingyunXing789/ecapture-study-project/internal/output"
+	"github.com/XingyunXing789/ecapture-study-project/internal/runlog"
 )
 
 // Runner executes one probe to completion.
@@ -23,6 +25,11 @@ type Runner struct {
 	Cfg  *config.CommonConfig
 	Type factory.ProbeType
 	Log  io.Writer
+	// RunLog optionally receives structured JSON Lines run records
+	// (run.start / run.stop / run.error with duration). Unlike Log it is
+	// machine-readable and safe to parse programmatically; leave it nil to
+	// disable structured auditing entirely.
+	RunLog io.Writer
 }
 
 // Run wires factory -> probe -> dispatcher -> writers and blocks until the
@@ -55,6 +62,31 @@ func (r *Runner) Run(ctx context.Context) (err error) {
 		}
 		fmt.Fprintf(logw, "[debug] "+format+"\n", args...)
 	}
+
+	// Structured run records (who / when / what / how long) go to RunLog
+	// when set. The emit defer is registered here, before any early return,
+	// so every exit path reports either run.stop or run.error with the
+	// final joined err. startedAt stays zero until a probe is actually
+	// running, so a failure during setup reports setup only.
+	audit := runlog.New(r.RunLog)
+	var startedAt time.Time
+	defer func() {
+		if startedAt.IsZero() {
+			return
+		}
+		fields := map[string]any{
+			"probe":      r.Type,
+			"output":     r.Cfg.OutputFormat,
+			"dry-run":    r.Cfg.GetDryRun(),
+			"max-events": r.Cfg.MaxEvents,
+		}
+		event := "run.stop"
+		if err != nil {
+			event = "run.error"
+			fields["error"] = err.Error()
+		}
+		audit.EmitDuration(event, time.Since(startedAt), fields)
+	}()
 
 	// The limit helper forwards events in its own goroutine. Cancel that
 	// goroutine on every exit path, including errors and early cancellation,
@@ -142,6 +174,16 @@ func (r *Runner) Run(ctx context.Context) (err error) {
 		}
 	}()
 	fmt.Fprintf(logw, "[*] probe %q started\n[*] press Ctrl+C to stop\n", probe.Name())
+	// Audit the start only after the probe is really capturing. A failed
+	// Start exits before this line with startedAt still zero, so setup
+	// failures are not audited here — the caller already receives that
+	// error through the normal return path.
+	startedAt = time.Now()
+	audit.Emit("run.start", map[string]any{
+		"probe":   r.Type,
+		"output":  r.Cfg.OutputFormat,
+		"dry-run": r.Cfg.GetDryRun(),
+	})
 
 	if err := dispatcher.Run(runCtx, events.Limit(runCtx, probe.Events(), r.Cfg.MaxEvents)); err != nil {
 		return err
