@@ -229,6 +229,23 @@ type are filled from the file, so `-c ecapture.example.yaml --output text` keeps
 `text`. Unknown keys are rejected (`KnownFields(true)`) to catch typos early.
 See [ecapture.example.yaml](ecapture.example.yaml) for a commented sample.
 
+## Quality checks
+
+Pinned local tools live in `.tools/bin` (gitignored — no global install and no
+PATH change). Versions match CI exactly:
+
+```
+make tools      # install golangci-lint v2.16.0 + govulncheck v1.11.0
+make lint       # same linter/version as CI (.golangci.yml)
+make vulncheck  # call-graph-aware Go vulnerability scan
+```
+
+To remove them: `rm -rf .tools`. On Windows without `make`, invoke
+`.tools/bin/golangci-lint.exe run ./...` and `.tools/bin/govulncheck.exe ./...`
+directly. CI additionally runs `go test -race`, checks
+vulnerabilities and validates the Dockerfile with `docker build`. The Go
+toolchain version is pinned in `go.mod` and read by CI via `go-version-file`.
+
 ## Build
 
 - Windows: `go build ./...` (the eBPF probes compile to stubs there)

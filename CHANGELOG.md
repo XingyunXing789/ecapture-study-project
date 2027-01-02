@@ -3,6 +3,26 @@
 All notable changes to this study project. Versions are chronological
 milestones rather than public releases.
 
+## 0.14.31
+
+### Security
+- Upgraded the Go toolchain pin in `go.mod` from 1.27.4 to 1.27.5. `govulncheck`
+  reported GO-2026-7038 (CVE-2026-97050, excessive memory consumption in
+  `encoding/json`) as reachable from `internal/runlog`; the fixed standard
+  library ships with Go 1.27.5. CI reads the same version via `go-version-file`.
+- Upgraded indirect dependency `golang.org/x/sys` from v0.43.0 to v0.44.0,
+  clearing GO-2026-5024 (CVE-2026-39824, integer overflow in
+  `golang.org/x/sys/windows.NewNTUnicodeString`) reported by OSV.
+
+### Tooling
+- Added project-local, version-pinned quality tools under `.tools/bin`
+  (gitignored; no global install or PATH change): `golangci-lint v2.16.0`
+  (same version as CI) and `govulncheck v1.11.0`. Makefile gained `tools`,
+  `lint` and `vulncheck` targets; Windows users without `make` can invoke the
+  binaries directly. Rollback: `rm -rf .tools`.
+- CI now runs `govulncheck`, `go test -race ./... -count=1` and validates
+  `Dockerfile` with `docker build` after compiling the eBPF objects.
+
 ## 0.14.30
 
 ### Fixed
